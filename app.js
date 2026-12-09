@@ -92,21 +92,52 @@ async function api(action, payload = {}) {
   }
 }
 async function rodar(btn, fn) { const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + (btn.dataset.busy || 'Aguarde...'); } try { return await fn(); } catch (e) { toast(e.message || String(e), true); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } } }
-async function carregar(forcar) {
-  if (S.colabs && ((!forcar && Date.now() - S.em < 120000) || PEND)) return S.colabs;
-  const j = await api('ccListar'); S.colabs = j.colabs || []; S.em = Date.now(); return S.colabs;
+/* dados: guardados no aparelho e atualizados em segundo plano (a tela abre na hora) */
+let SYNC_EM = 0, SYNC_P = null;
+const cacheKey = () => 'rhc_cache_' + (S.user ? String(S.user.login).toLowerCase() : '');
+function cacheLer() { try { const c = JSON.parse(ls.get(cacheKey()) || 'null'); if (c && c.colabs) { S.colabs = S.colabs || c.colabs; S.regs = S.regs || c.regs || []; S.cfg = S.cfg || c.cfg || {}; S.itens = S.itens || c.itens || []; return true; } } catch (e) {} return false; }
+function cacheGravar() { try { if (S.user && S.colabs) ls.set(cacheKey(), JSON.stringify({ colabs: S.colabs, regs: S.regs, cfg: S.cfg, itens: S.itens, em: Date.now() })); } catch (e) {} }
+async function sincronizar() { // tudo numa ida só ao servidor
+  if (SYNC_P) return SYNC_P;
+  SYNC_P = (async () => {
+    try {
+      const j = await api('ccTudo'); if (PEND) return false; // não atropela o que está sendo salvo
+      const antes = JSON.stringify([S.colabs, S.regs, S.cfg, S.itens]), o = {}; (j.fotos || []).forEach(x => { o[x.id] = x.f; });
+      const fm = JSON.stringify(o) !== JSON.stringify(S.fotos);
+      S.colabs = j.colabs || []; S.regs = j.regs || []; S.cfg = j.cfg || {}; S.itens = j.itens || []; S.fotos = o; ls.set('rhc_fotos', JSON.stringify(o));
+      Object.keys(FER_CACHE).forEach(k => delete FER_CACHE[k]); S.em = S.emR = SYNC_EM = Date.now(); cacheGravar();
+      if (!GER()) ['esc_', 'folha_'].forEach(k => { const c = k + S.mes.replace('-', '_'); if (!(c in DOCS)) docGet(c).catch(() => {}); }); // já deixa a escala e a folha do mês prontas
+      return fm || antes !== JSON.stringify([S.colabs, S.regs, S.cfg, S.itens]);
+    } finally { SYNC_P = null; }
+  })();
+  return SYNC_P;
 }
-async function carregarRegs(forcar) {
-  if (S.regs && !forcar && Date.now() - S.emR < 60000) return S.regs;
-  const j = await api('ccRegs'); S.regs = j.regs || []; S.emR = Date.now(); return S.regs;
+function reRender() { if ($('.modal-bg') || SUJO || PEND || $('.npop') || $('.umenu') || document.querySelector('.main input:focus,.main textarea:focus,.main select:focus')) return; const y = window.scrollY, g = $('.gr'), gx = g ? g.scrollLeft : 0; route(); setTimeout(() => { window.scrollTo(0, y); const g2 = $('.gr'); if (g2 && gx) g2.scrollLeft = gx; }, 0); }
+async function tudo(forcar) {
+  if (!S.colabs) cacheLer();
+  if (S.colabs && S.regs && S.cfg && S.itens && !forcar) {
+    if (Date.now() - SYNC_EM > 15000) sincronizar().then(m => { notifUI(); if (m) reRender(); }).catch(() => {});
+    notifUI(); return S.colabs;
+  }
+  await sincronizar(); notifUI(); return S.colabs;
 }
-async function carregarCfg() { if (!S.cfg) { const j = await api('ccDoc', { chave: 'config' }); S.cfg = (j.doc && j.doc.dados) || {}; Object.keys(FER_CACHE).forEach(k => delete FER_CACHE[k]); } return S.cfg; }
-async function tudo(forcar) { await Promise.all([carregar(forcar), carregarRegs(forcar), carregarCfg(), carregarFotos(forcar), carregarItens(forcar).catch(() => { S.itens = S.itens || []; })]); notifUI(); return S.colabs; }
+async function carregar(forcar) { await tudo(forcar); return S.colabs; }
+async function carregarRegs(forcar) { await tudo(forcar); return S.regs; }
+async function carregarCfg() { if (!S.cfg) await tudo(); return S.cfg; }
 const regsDe = (id, tipo) => (S.regs || []).filter(r => r.colab === id && (!tipo || r.tipo === tipo));
 const cBy = id => (S.colabs || []).find(c => c.id === id) || { nome: '(cadastro excluído)', id };
-async function salvarReg(r) { const j = await api('ccRegSalvar', { reg: r }); const i = S.regs.findIndex(x => x.id === j.reg.id); if (i >= 0) S.regs[i] = j.reg; else S.regs.push(j.reg); return j.reg; }
-async function excluirReg(id) { await api('ccRegExcluir', { id }); S.regs = S.regs.filter(x => x.id !== id); }
-/* salvar instantâneo: atualiza a tela na hora e envia ao servidor em segundo plano (fila por cadastro, a última versão vence) */
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function bg(fn, nome) { PEND++; pendUI(); return fn().catch(e => { toast('Não salvou' + (nome ? ' (' + nome + ')' : '') + ': ' + e.message + '. Tente de novo.', true); SYNC_EM = 0; }).finally(() => { PEND--; pendUI(); cacheGravar(); }); }
+async function salvarReg(r) { // salva na tela na hora; o servidor recebe em segundo plano
+  r = Object.assign({}, r); if (!r.id) { r.id = novoId(); r.criadoEm = new Date().toISOString(); r.criadoPor = String(S.user.nome || ''); }
+  const i = S.regs.findIndex(x => x.id === r.id); if (i >= 0) S.regs[i] = r; else S.regs.push(r); cacheGravar();
+  bg(async () => { const j = await api('ccRegSalvar', { reg: r }); const k = S.regs.findIndex(x => x.id === j.reg.id); if (k >= 0) S.regs[k] = j.reg; }, 'lançamento');
+  return r;
+}
+async function excluirReg(id) { S.regs = S.regs.filter(x => x.id !== id); cacheGravar(); bg(() => api('ccRegExcluir', { id }), 'exclusão'); }
+const DOCS = {}, DOCP = {};
+async function docGet(k) { if (k in DOCS) { if (!DOCP[k]) DOCP[k] = api('ccDoc', { chave: k }).then(j => (DOCS[k] = (j.doc && j.doc.dados) || null)).catch(() => {}).finally(() => { delete DOCP[k]; }); return DOCS[k]; } if (!DOCP[k]) DOCP[k] = api('ccDoc', { chave: k }).then(j => (DOCS[k] = (j.doc && j.doc.dados) || null)).finally(() => { delete DOCP[k]; }); return DOCP[k]; }
+async function docPut(k, dados) { DOCS[k] = dados; if (k === 'config') { S.cfg = dados; cacheGravar(); } const j = await api('ccDoc', { chave: k, dados }); return j.doc && j.doc.dados; }
 const FILA = {}; let PEND = 0;
 function pendUI() { const el = $('#sync'); if (el) { el.className = 'sync ' + (PEND ? 'on' : ''); el.innerHTML = PEND ? '<span class="spin"></span> salvando…' : ic('check') + ' salvo'; } }
 function salvarColabBg(novo) {
@@ -117,12 +148,10 @@ function salvarColabBg(novo) {
     while (f.prox) { const c = f.prox; f.prox = null; delete c._arquivos;
       try { const j = await api('ccSalvar', { colab: c }); const k = S.colabs.findIndex(x => x.id === c.id); if (k >= 0) { const arq = S.colabs[k]._arquivos; Object.assign(S.colabs[k], j.colab, { _arquivos: arq }); } }
       catch (e) { toast('Não salvou ' + titulo(c.nome) + ': ' + e.message + '. Tente de novo.', true); } }
-    f.rodando = false; PEND--; pendUI();
+    f.rodando = false; PEND--; pendUI(); cacheGravar();
   })();
 }
 window.addEventListener('beforeunload', e => { if (PEND) { e.preventDefault(); e.returnValue = ''; } });
-async function docGet(k) { const j = await api('ccDoc', { chave: k }); return (j.doc && j.doc.dados) || null; }
-async function docPut(k, dados) { const j = await api('ccDoc', { chave: k, dados }); return j.doc && j.doc.dados; }
 
 /* ---------- cadastro (no padrão de um sistema de DP) ---------- */
 const SIM_NAO = ['Sim', 'Não'], UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
@@ -282,7 +311,8 @@ function shell(mod, sub) {
 /* fotos (miniaturas guardadas no servidor) */
 S.fotos = (() => { try { return JSON.parse(ls.get('rhc_fotos') || '{}'); } catch (e) { return {}; } })();
 let FOTOS_EM = 0;
-async function carregarFotos(forcar) { if (!forcar && Date.now() - FOTOS_EM < 300000) return S.fotos; try { const j = await api('ccFotos'); const o = {}; (j.fotos || []).forEach(x => { o[x.id] = x.f; }); S.fotos = o; FOTOS_EM = Date.now(); ls.set('rhc_fotos', JSON.stringify(o)); } catch (e) {} return S.fotos; }
+async function carregarFotos() { return S.fotos; }
+async function carregarFotos_old(forcar) { if (!forcar && Date.now() - FOTOS_EM < 300000) return S.fotos; try { const j = await api('ccFotos'); const o = {}; (j.fotos || []).forEach(x => { o[x.id] = x.f; }); S.fotos = o; FOTOS_EM = Date.now(); ls.set('rhc_fotos', JSON.stringify(o)); } catch (e) {} return S.fotos; }
 const avt = (nome, id, cls) => { const f = id && S.fotos[id]; return `<div class="av ${cls || ''}${f ? ' foto' : ''}"${f ? ` style="background-image:url('${f}')"` : ''}>${f ? '' : h(ini(nome))}</div>`; };
 function fotoEscolher(id, pronto) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -296,9 +326,13 @@ function fotoEscolher(id, pronto) {
 }
 /* avisos, lembretes e chamados */
 let ITENS_EM = 0;
-async function carregarItens(forcar) { if (S.itens && !forcar && Date.now() - ITENS_EM < 60000) return S.itens; const j = await api('ccItens'); S.itens = j.itens || []; ITENS_EM = Date.now(); notifUI(); return S.itens; }
-async function salvarItem(x) { const j = await api('ccItemSalvar', { item: x }); S.itens = j.itens || []; ITENS_EM = Date.now(); notifUI(); return S.itens; }
-async function excluirItem(id) { const j = await api('ccItemExcluir', { id }); S.itens = j.itens || []; notifUI(); }
+async function carregarItens(forcar) { await tudo(forcar); return S.itens; }
+async function salvarItem(x) {
+  x = Object.assign({}, x); const me = String(S.user.login).toLowerCase(); if (!x.id) { x.id = novoId(); x.dono = me; x.donoNome = S.user.nome; x.criadoEm = new Date().toISOString(); }
+  x.atualizadoEm = new Date().toISOString(); x.atualizadoPor = S.user.nome; S.itens = (S.itens || []).filter(y => y.id !== x.id).concat([x]); cacheGravar(); notifUI();
+  bg(async () => { const j = await api('ccItemSalvar', { item: x }); if (PEND <= 1) { S.itens = j.itens || S.itens; notifUI(); } }, x.k); return S.itens;
+}
+async function excluirItem(id) { S.itens = (S.itens || []).filter(y => y.id !== id); cacheGravar(); notifUI(); bg(() => api('ccItemExcluir', { id }), 'exclusão'); }
 const itens = k => (S.itens || []).filter(x => x.k === k);
 /* notificações: calculadas do que existe no sistema; "lida" fica guardada neste aparelho */
 function notificacoes() {
@@ -362,11 +396,11 @@ function telaLogin(msg) {
       <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button></form></div></div>`;
   $('#fLogin').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target), b = $('button', e.target); rodar(b, async () => {
     const j = await api('ccLogin', { login: fd.get('login').trim(), senha: fd.get('senha') });
-    S.token = j.token; S.user = j.user; ls.set('rhc_token', j.token);
+    S.token = j.token; S.user = j.user; ls.set('rhc_token', j.token); ls.set('rhc_user', JSON.stringify(j.user));
     route(); if (S.user.trocar) trocarSenha(true);
   }); };
 }
-function sair(expirou) { if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
+function sair(expirou) { if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); ls.del('rhc_user'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
 
 /* início */
 async function pgInicio() {
@@ -706,7 +740,7 @@ const CH_TIPOS = ['Requisição de vaga', 'Admissão', 'Desligamento', 'Férias'
 const CH_ST = ['Aberto', 'Em andamento', 'Aguardando', 'Concluído'];
 async function pgChamados() {
   const v = $('#view'); v.innerHTML = sk(3);
-  try { await tudo(); await carregarItens(true); } catch (e) { return erroV(e); }
+  try { await tudo(); } catch (e) { return erroV(e); }
   const f = { st: 'abertos', t: '', q: '' };
   acoes(`<button class="btn primary" id="nCh">${ic('plus')} Abrir chamado</button>`); $('#nCh').onclick = () => formChamado(null);
   const L = itens('chamado');
@@ -746,7 +780,7 @@ function verChamado(x) {
 }
 async function pgAvisos() {
   const v = $('#view'); v.innerHTML = sk(3);
-  try { await tudo(); await carregarItens(true); } catch (e) { return erroV(e); }
+  try { await tudo(); } catch (e) { return erroV(e); }
   acoes(GER() ? '' : `<button class="btn primary" id="nAv">${ic('plus')} Novo aviso</button>`); if ($('#nAv')) $('#nAv').onclick = () => formAviso(null);
   const hj = hoje(), L = itens('aviso').sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
   v.innerHTML = L.length ? `<div class="mural">${L.map(x => `<div class="card aviso2 ${x.fixo ? 'fixo' : ''} ${x.ate && x.ate < hj ? 'exp' : ''}" data-av="${h(x.id)}"><div class="card-h">${avt(x.donoNome, 'u:' + x.dono)}<div><b>${h(titulo(x.donoNome))}</b><div class="sub">${new Date(x.criadoEm).toLocaleDateString('pt-BR')}${x.ate ? ' · até ' + br(x.ate) : ''}${x.ate && x.ate < hj ? ' · encerrado' : ''}</div></div><span class="spacer"></span>${x.fixo ? `<span class="badge b-acc">${ic('pin')} fixado</span>` : ''}</div><h3>${h(x.titulo)}</h3><p>${h(x.texto || '').replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<div class="card empty">Nenhum aviso publicado ainda.</div>';
@@ -1278,7 +1312,10 @@ function modal(tit, corpo, okTxt, onOk, perigo) {
 /* início */
 (async () => {
   if (!S.token) return telaLogin();
-  $('#app').innerHTML = '<div style="display:grid;place-items:center;height:100vh"><span class="spin" style="width:28px;height:28px;color:var(--navy)"></span></div>';
-  try { const m = await api('ccMe'); S.user = m.user; route(); if (S.user.trocar) trocarSenha(true); } catch (e) { S.token = ''; ls.del('rhc_token'); telaLogin(/acesso/i.test(e.message) ? e.message : ''); }
+  let u = null; try { u = JSON.parse(ls.get('rhc_user') || 'null'); } catch (e) {}
+  if (u) { S.user = u; cacheLer(); route(); } // abre na hora com o que já está no aparelho
+  else $('#app').innerHTML = '<div style="display:grid;place-items:center;height:100vh"><span class="spin" style="width:28px;height:28px;color:var(--navy)"></span></div>';
+  try { const m = await api('ccMe'); const mudou = JSON.stringify(m.user) !== JSON.stringify(S.user); S.user = m.user; ls.set('rhc_user', JSON.stringify(m.user)); if (!u || mudou) route(); if (S.user.trocar) trocarSenha(true); }
+  catch (e) { if (u && !/sess|acesso|expir/i.test(e.message)) return; S.token = ''; ls.del('rhc_token'); ls.del('rhc_user'); telaLogin(/acesso/i.test(e.message) ? e.message : ''); }
 })();
 })();
