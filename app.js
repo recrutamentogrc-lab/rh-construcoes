@@ -767,37 +767,54 @@ function formAviso(x) {
   if ($('#aDel', m)) $('#aDel', m).onclick = () => { m.remove(); modal('Excluir aviso', `<p>Excluir o aviso <b>${h(x.titulo)}</b>?</p>`, 'Excluir', async () => { await excluirItem(x.id); toast('Aviso excluído'); route(); }, true); };
 }
 
-/* =========================== PESSOAS · organograma =========================== */
+/* =========================== PESSOAS · organograma (com edição direta: arrastar e soltar) =========================== */
+let ORG_EDIT = false, ORG_Z = 1;
 async function pgOrganograma() {
-  const v = $('#view'); v.innerHTML = sk(3);
+  const v = $('#view'); if (!v.querySelector('.orgw')) v.innerHTML = sk(3);
   try { await tudo(); } catch (e) { return erroV(e); }
-  const A = ativos(S.colabs), byNome = {}; A.forEach(c => { byNome[norm(c.nome)] = c; });
-  const chefe = c => { const x = byNome[norm(ct(c).gestor)]; return x && x.id !== c.id ? x : null; };
+  const pode = !GER(), ed = pode && ORG_EDIT, A = ativos(S.colabs), nk = n => norm(n).replace(/\s+/g, ' '), byNome = {}; A.forEach(c => { byNome[nk(c.nome)] = c; });
+  const chefe = c => { const x = byNome[nk(ct(c).gestor)]; return x && x.id !== c.id ? x : null; };
   const filhos = {}, raizes = [];
   A.forEach(c => { let p = chefe(c), k = p, n = 0; while (k && n++ < 60) { if (k.id === c.id) { p = null; break; } k = chefe(k); } if (p) (filhos[p.id] = filhos[p.id] || []).push(c); else raizes.push(c); });
   const total = id => (filhos[id] || []).reduce((s, f) => s + 1 + total(f.id), 0);
-  const card = c => { const m = foraHoje(c), n = total(c.id); return `<a class="ocard" href="#/colaborador/${encodeURIComponent(c.id)}">${avt(c.nome, 'c:' + c.id)}<b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span>${n ? `<em>${n} pessoa${n > 1 ? 's' : ''} na equipe</em>` : ''}${m ? `<i class="badge" style="background:${m.c};color:#fff;border:0;margin-top:4px">${h(m.t)}</i>` : ''}</a>`; };
-  const mini = c => { const m = foraHoje(c); return `<a class="mini" href="#/colaborador/${encodeURIComponent(c.id)}">${avt(c.nome, 'c:' + c.id)}<div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}${m ? ' · <em style="color:' + m.c + ';font-style:normal;font-weight:700">' + h(m.t) + '</em>' : ''}</span></div></a>`; };
-  const ramos = F => { const com = F.filter(f => (filhos[f.id] || []).length), sem = F.filter(f => !(filhos[f.id] || []).length).sort((a, b) => a.nome.localeCompare(b.nome)); let out = com.map(no).join('');
-    if (sem.length > 3) { const g = {}; sem.forEach(c => { const s = ct(c).setor || 'Sem setor'; (g[s] = g[s] || []).push(c); }); out += `<li><div class="team">${Object.keys(g).sort().map(s => `<div class="tg"><h5>${h(titulo(s))} · ${g[s].length}</h5>${g[s].map(mini).join('')}</div>`).join('')}</div></li>`; }
+  const desc = (id, alvo) => (filhos[id] || []).some(f => f.id === alvo || desc(f.id, alvo));
+  const at = c => ed ? `draggable="true" data-oid="${h(c.id)}"` : `href="#/colaborador/${encodeURIComponent(c.id)}"`;
+  const card = c => { const m = foraHoje(c), n = total(c.id); return `<a class="ocard" ${at(c)} data-drop="${h(c.id)}">${avt(c.nome, 'c:' + c.id)}<b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span>${n ? `<em>${n} pessoa${n > 1 ? 's' : ''} na equipe</em>` : ''}${m ? `<i class="badge" style="background:${m.c};color:#fff;border:0;margin-top:4px">${h(m.t)}</i>` : ''}</a>`; };
+  const mini = c => { const m = foraHoje(c); return `<a class="mini" ${at(c)} data-drop="${h(c.id)}">${avt(c.nome, 'c:' + c.id)}<div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}${m ? ' · <em style="color:' + m.c + ';font-style:normal;font-weight:700">' + h(m.t) + '</em>' : ''}</span></div></a>`; };
+  const ramos = (F, pai) => { const com = F.filter(f => (filhos[f.id] || []).length), sem = F.filter(f => !(filhos[f.id] || []).length).sort((a, b) => a.nome.localeCompare(b.nome)); let out = com.map(no).join('');
+    if (sem.length > 3) { const g = {}; sem.forEach(c => { const s = ct(c).setor || 'Sem setor'; (g[s] = g[s] || []).push(c); }); out += `<li><div class="team" data-drop="${h(pai || '')}">${Object.keys(g).sort().map(s => `<div class="tg"><h5>${h(titulo(s))} · ${g[s].length}</h5>${g[s].map(mini).join('')}</div>`).join('')}</div></li>`; }
     else out += sem.map(no).join('');
     return out ? `<ul>${out}</ul>` : ''; };
-  const no = c => `<li>${card(c)}${ramos(filhos[c.id] || [])}</li>`;
-  const semGestor = A.filter(c => !chefe(c) && !(filhos[c.id] || []).length).length;
-  acoes(`<div class="mesnav"><button class="btn ghost sm" data-z="-1">−</button><b style="min-width:60px" id="zl">100%</b><button class="btn ghost sm" data-z="1">+</button></div>${GER() ? '' : `<button class="btn primary" id="dg">${ic('users')} Definir gestores</button>`}`);
-  v.innerHTML = `${semGestor > 1 && !GER() ? `<div class="note" style="margin-bottom:12px">${ic('users')} ${semGestor} pessoa(s) ainda sem gestor imediato. Use “Definir gestores” para montar a hierarquia (ex.: todos da loja respondem ao gerente).</div>` : ''}
-    <div class="orgw"><div id="orgz"><ul class="org"><li><div class="ocard emp"><img src="logo-r.png" alt="" style="width:90px;margin-bottom:6px"><b>R Center Casa &amp; Construção</b><span>${A.length} colaboradores ativos</span></div>${ramos(raizes)}</li></ul></div></div>`;
-  let z = 1; $$('[data-z]').forEach(b => b.onclick = () => { z = Math.min(1.4, Math.max(0.4, z + 0.15 * +b.dataset.z)); $('#orgz').style.zoom = z; $('#zl').textContent = Math.round(z * 100) + '%'; });
-  const w = $('.orgw'); setTimeout(() => { w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, 30);
-  if ($('#dg')) $('#dg').onclick = () => {
-    const L = A.slice().sort((a, b) => a.nome.localeCompare(b.nome));
-    const m = modal('Definir gestores', `<div class="muted" style="font-size:12.5px;margin-bottom:10px">Escolha o gestor imediato de cada pessoa. Dica: use “aplicar a todos” para colocar o gerente como gestor de quem ainda está sem.</div>
-      <div style="display:flex;gap:8px;margin-bottom:12px"><select class="input" id="gT"><option value="">Gestor para quem está sem…</option>${L.map(c => `<option>${h(c.nome)}</option>`).join('')}</select><button class="btn" id="gA">Aplicar a todos</button></div>
-      <div style="max-height:52vh;overflow:auto">${L.map(c => `<div class="li"><div class="t"><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span></div><select class="input" data-g="${h(c.id)}" style="max-width:230px"><option value="">— sem gestor —</option>${L.filter(x => x.id !== c.id).map(x => `<option ${norm(ct(c).gestor) === norm(x.nome) ? 'selected' : ''}>${h(x.nome)}</option>`).join('')}</select></div>`).join('')}</div>`, 'Salvar', async () => {
-        let n = 0; $$('[data-g]', m).forEach(s => { const c = cBy(s.dataset.g); if (norm(ct(c).gestor) === norm(s.value)) return; const novo = JSON.parse(JSON.stringify(c)); novo.contrato = novo.contrato || {}; novo.contrato.gestor = s.value; salvarColabBg(novo); n++; });
-        toast(n ? n + ' gestor(es) atualizado(s)' : 'Nada mudou'); pgOrganograma(); });
-    $('#gA', m).onclick = () => { const g = $('#gT', m).value; if (!g) return; $$('[data-g]', m).forEach(s => { if (!s.value && norm(cBy(s.dataset.g).nome) !== norm(g)) s.value = g; }); };
-  };
+  const no = c => `<li>${card(c)}${ramos(filhos[c.id] || [], c.id)}</li>`;
+  acoes(`<div class="mesnav"><button class="btn ghost sm" data-z="-1">−</button><b style="min-width:60px" id="zl">${Math.round(ORG_Z * 100)}%</b><button class="btn ghost sm" data-z="1">+</button></div>${pode ? (ed ? `<button class="btn" id="porSetor">${ic('users')} Gestor por setor</button><button class="btn primary" id="edOk">${ic('check')} Concluir</button>` : `<button class="btn primary" id="edOn">${ic('edit')} Montar organograma</button>`) : ''}`);
+  const sx = v.querySelector('.orgw') ? [v.querySelector('.orgw').scrollLeft, v.querySelector('.orgw').scrollTop] : null;
+  v.innerHTML = `${ed ? `<div class="note" style="margin-bottom:12px">${ic('edit')} <b>Modo de montagem:</b> arraste uma pessoa e solte em cima do gestor dela (solte na R Center para deixar sem gestor). No celular, toque na pessoa e escolha o gestor. “Gestor por setor” coloca o mesmo gestor para um setor inteiro.</div>` : ''}
+    <div class="orgw ${ed ? 'edit' : ''}"><div id="orgz" style="zoom:${ORG_Z}"><ul class="org"><li><div class="ocard emp" data-drop=""><img src="logo-r.png" alt="" style="width:90px;margin-bottom:6px"><b>R Center Casa &amp; Construção</b><span>${A.length} colaboradores ativos</span></div>${ramos(raizes, '')}</li></ul></div></div>`;
+  const w = $('.orgw'); setTimeout(() => { if (sx) { w.scrollLeft = sx[0]; w.scrollTop = sx[1]; } else w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, 20);
+  $$('[data-z]').forEach(b => b.onclick = () => { ORG_Z = Math.min(1.4, Math.max(0.4, ORG_Z + 0.15 * +b.dataset.z)); $('#orgz').style.zoom = ORG_Z; $('#zl').textContent = Math.round(ORG_Z * 100) + '%'; });
+  if ($('#edOn')) $('#edOn').onclick = () => { ORG_EDIT = true; pgOrganograma(); };
+  if ($('#edOk')) $('#edOk').onclick = () => { ORG_EDIT = false; pgOrganograma(); };
+  const defGestor = (ids, g) => { let n = 0; ids.forEach(id => { const c = cBy(id); if (!c || c.id === (g && g.id)) return; if (g && desc(id, g.id)) return toast(titulo(g.nome) + ' está abaixo de ' + titulo(c.nome) + ' no organograma: mude primeiro o gestor dele.', true); const nome = g ? g.nome : ''; if (nk(ct(c).gestor) === nk(nome)) return; const novo = JSON.parse(JSON.stringify(c)); novo.contrato = novo.contrato || {}; novo.contrato.gestor = nome; salvarColabBg(novo); n++; }); if (n) { toast(n === 1 ? 'Gestor atualizado' : n + ' gestores atualizados'); pgOrganograma(); } };
+  if (!ed) return;
+  let arr = null;
+  $$('[data-oid]', v).forEach(el => {
+    el.addEventListener('dragstart', e => { arr = el.dataset.oid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', arr); } catch (er) {} el.classList.add('arrastando'); });
+    el.addEventListener('dragend', () => { el.classList.remove('arrastando'); $$('.alvo', v).forEach(x => x.classList.remove('alvo')); });
+    el.addEventListener('click', e => { e.preventDefault(); escolherGestor(el.dataset.oid); });
+  });
+  $$('[data-drop]', v).forEach(el => {
+    el.addEventListener('dragover', e => { if (!arr) return; const t = el.dataset.drop; if (t === arr || (t && desc(arr, t))) return; e.preventDefault(); e.stopPropagation(); $$('.alvo', v).forEach(x => x !== el && x.classList.remove('alvo')); el.classList.add('alvo'); });
+    el.addEventListener('dragleave', () => el.classList.remove('alvo'));
+    el.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); el.classList.remove('alvo'); const t = el.dataset.drop, id = arr; arr = null; if (!id || t === id) return; defGestor([id], t ? cBy(t) : null); });
+  });
+  const opts = (sel, sem) => `<option value="">${sem}</option>` + A.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(x => `<option value="${h(x.id)}" ${sel === x.id ? 'selected' : ''}>${h(titulo(x.nome))} · ${h(titulo(ct(x).cargo || ''))}</option>`).join('');
+  const escolherGestor = id => { const c = cBy(id), atual = chefe(c);
+    const m = modal('Gestor de ' + titulo(c.nome), `<div class="field"><label>Responde a</label><select class="input" id="gG">${opts(atual && atual.id, '— sem gestor (direto na R Center) —').replace(`<option value="${h(c.id)}"`, `<option disabled value="${h(c.id)}"`)}</select></div>${ct(c).setor ? `<label class="chk"><input type="checkbox" id="gS"> Aplicar a todos do setor ${h(titulo(ct(c).setor))}</label>` : ''}`, 'Salvar', async () => {
+      const g = $('#gG', m).value ? cBy($('#gG', m).value) : null, todos = $('#gS', m) && $('#gS', m).checked;
+      defGestor(todos ? A.filter(x => ct(x).setor === ct(c).setor).map(x => x.id) : [id], g); }); };
+  $('#porSetor').onclick = () => { const setores = [...new Set(A.map(x => ct(x).setor).filter(Boolean))].sort();
+    const m = modal('Gestor por setor', `<div class="field"><label>Setor</label><select class="input" id="sS">${setores.map(s => `<option>${h(s)}</option>`).join('')}</select></div><div class="field"><label>Gestor de todos desse setor</label><select class="input" id="sG">${opts('', '— sem gestor —')}</select></div><div class="muted" style="font-size:12px">O próprio gestor não muda (se ele for do mesmo setor, continua respondendo a quem já responde).</div>`, 'Aplicar', async () => {
+      const s = $('#sS', m).value, g = $('#sG', m).value ? cBy($('#sG', m).value) : null; defGestor(A.filter(x => ct(x).setor === s).map(x => x.id), g); }); };
 }
 
 /* =========================== PESSOAS · relatórios =========================== */

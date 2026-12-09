@@ -230,3 +230,7 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 .hc .card-h{flex-wrap:wrap}.hc .card-h h3{white-space:nowrap}
 .hcol{grid-template-columns:minmax(0,1fr)}
 .cnt:empty,.bell em:empty{display:none}
+.orgw.edit .ocard:not(.emp),.orgw.edit .mini{cursor:grab}.orgw.edit .ocard:not(.emp):hover,.orgw.edit .mini:hover{border-color:var(--acc)}
+.orgw.edit{background-image:radial-gradient(#e3e8f2 1px,transparent 1px);background-size:18px 18px}
+.alvo{outline:3px dashed var(--acc)!important;outline-offset:3px;background:var(--acc-bg)!important}.arrastando{opacity:.4}
+.ocard .av{width:48px;height:48px;font-size:16px;margin-bottom:6px}

@@ -1,1 +1,1 @@
-versao: RH Construcoes 3.0 - menu lateral com submenus, inicio com avisos/lembretes/chamados/notificacoes, fotos, escala 5x2 do Quadro, logo 2026-12-09
+versao: RH Construcoes 3.1 - organograma montado direto na tela (arrastar e soltar, gestor por setor) 2026-12-09
