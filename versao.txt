@@ -1,1 +1,1 @@
-versao: RH Construcoes 2.1 - perfil Gerencia (so visualizacao), DP com acesso total menos acessos, organograma 2026-12-09
+versao: RH Construcoes 3.0 - menu lateral com submenus, inicio com avisos/lembretes/chamados/notificacoes, fotos, escala 5x2 do Quadro, logo 2026-12-09
