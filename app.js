@@ -270,10 +270,10 @@ function calcFolha(c, m, man) { // prévia para conferência — INSS, IRRF, FGT
 /* ---------- telas ---------- */
 const PERFIS = { ADMIN: 'Administrador', DP: 'Departamento Pessoal', GERENCIA: 'Gerência', COLAB: 'Colaborador (portal)' };
 /* base de permissões: 0 = sem acesso · 1 = ver · 2 = ver e editar (Configurações → Perfis e permissões) */
-const PERM_MODS = [['inicio', 'Início e notificações'], ['solicitacoes', 'Chamados (2 = atender todos; 1 = só os próprios)'], ['avisos', 'Mural de avisos (publicar)'], ['pessoas', 'Pessoas: diretório, organograma e cadastros'], ['sensiveis', 'Dados sensíveis (CPF, salário, banco, endereço)'], ['documentos', 'Documentos e pastas'], ['ausencias', 'Ausências e férias'], ['ponto', 'Ponto e escalas'], ['disciplinar', 'Medidas disciplinares'], ['folha', 'Folha de pagamento'], ['config', 'Configurações da empresa e feriados'], ['acessos', 'Usuários, acessos e convites'], ['denuncias', 'Canal de denúncias (ver e tratar)']];
+const PERM_MODS = [['inicio', 'Início e notificações'], ['solicitacoes', 'Chamados (2 = atender todos; 1 = só os próprios)'], ['avisos', 'Mural de avisos (publicar)'], ['pessoas', 'Pessoas: diretório, organograma e cadastros'], ['sensiveis', 'Dados sensíveis (CPF, salário, banco, endereço)'], ['documentos', 'Documentos e pastas'], ['ausencias', 'Ausências e férias'], ['ponto', 'Ponto e escalas'], ['disciplinar', 'Medidas disciplinares'], ['folha', 'Folha de pagamento'], ['config', 'Configurações da empresa e feriados'], ['acessos', 'Usuários, acessos e convites'], ['denuncias', 'Canal de denúncias (ver e tratar)'], ['recrutamento', 'Recrutamento: vagas e candidatos (1 = ver e requisitar vagas)']];
 const PERM_DEF = {
-  DP: { inicio: 2, solicitacoes: 2, avisos: 2, pessoas: 2, sensiveis: 2, documentos: 2, ausencias: 2, ponto: 2, disciplinar: 2, folha: 2, config: 2, acessos: 0, denuncias: 0 },
-  GERENCIA: { inicio: 1, solicitacoes: 1, avisos: 0, pessoas: 1, sensiveis: 0, documentos: 0, ausencias: 1, ponto: 1, disciplinar: 0, folha: 0, config: 0, acessos: 0, denuncias: 0 }
+  DP: { inicio: 2, solicitacoes: 2, avisos: 2, pessoas: 2, sensiveis: 2, documentos: 2, ausencias: 2, ponto: 2, disciplinar: 2, folha: 2, config: 2, acessos: 0, denuncias: 0, recrutamento: 2 },
+  GERENCIA: { inicio: 1, solicitacoes: 1, avisos: 0, pessoas: 1, sensiveis: 0, documentos: 0, ausencias: 1, ponto: 1, disciplinar: 0, folha: 0, config: 0, acessos: 0, denuncias: 0, recrutamento: 1 }
 };
 const PORTAL_DEF = { meusDados: 1, meusDocs: 1, minhasFerias: 1, minhasOcorr: 1, minhaEscala: 1, chamados: 1, denuncias: 1 };
 const PORTAL_ITENS = [['meusDados', 'Ver os próprios dados cadastrais'], ['meusDocs', 'Ver e baixar os próprios documentos da pasta'], ['minhasFerias', 'Ver férias (períodos, saldo e programação)'], ['minhasOcorr', 'Ver as próprias ocorrências (faltas, atestados, ponto, medidas)'], ['minhaEscala', 'Ver a própria escala do mês'], ['chamados', 'Abrir chamados ao DP'], ['denuncias', 'Canal de denúncias']];
@@ -292,7 +292,8 @@ const GER = () => RO();
 const MODS = [
   { k: 'inicio', t: 'Início', i: 'home', pm: 'inicio', c: 1 },
   { k: 'meu', t: 'Meu espaço', i: 'users', c: 1, so: 'c', tabs: [['', 'Meus dados', 0, 0, 'meusDados'], ['documentos', 'Meus documentos', 0, 0, 'meusDocs'], ['ferias', 'Minhas férias', 0, 0, 'minhasFerias'], ['ocorrencias', 'Minhas ocorrências', 0, 0, 'minhasOcorr'], ['escala', 'Minha escala', 0, 0, 'minhaEscala']] },
-  { k: 'solicitacoes', t: 'Solicitações', i: 'chat', pm: 'solicitacoes', c: 1, tabs: [['', 'Chamados ao DP', 0, 0, 'chamados'], ['avisos', 'Mural de avisos', 0, 0, 1]] },
+  { k: 'solicitacoes', t: 'Solicitações', i: 'chat', pm: 'solicitacoes', c: 1, tabs: [['', 'Chamados ao DP e RH', 0, 0, 'chamados'], ['avisos', 'Mural de avisos', 0, 0, 1]] },
+  { k: 'recrutamento', t: 'Recrutamento', i: 'search', pm: 'recrutamento', tabs: [['', 'Vagas'], ['candidatos', 'Candidatos', 2], ['portal', 'Portal de vagas', 2]] },
   { k: 'pessoas', t: 'Pessoas', i: 'users', pm: 'pessoas', tabs: [['', 'Diretório'], ['organograma', 'Organograma'], ['relatorios', 'Relatórios'], ['administracao', 'Administração de acessos', 0, 'acessos']] },
   { k: 'documentos', t: 'Documentos', i: 'folder', pm: 'documentos', tabs: [['', 'Documentos dos colaboradores'], ['pendencias', 'Pendências']] },
   { k: 'ausencias', t: 'Ausências e férias', i: 'cal', pm: 'ausencias', tabs: [['', 'Calendário'], ['ferias', 'Saldos de férias'], ['lancamentos', 'Lançamentos']] },
@@ -303,24 +304,25 @@ const MODS = [
   { k: 'config', t: 'Configurações', i: 'gear', pm: 'config', tabs: [['', 'Usuários e acessos', 0, 'acessos'], ['permissoes', 'Perfis e permissões', 0, 'acessos'], ['empresa', 'Empresa'], ['feriados', 'Feriados']] }
 ];
 // aba: [chave, título, -, permissão própria (ou 'x' = qualquer um que veja o módulo), item do portal do colaborador]
-const tabPode = (M, t) => COL() ? (M.c && t[4] !== undefined && (t[4] === 1 || portal(t[4]))) : (t[3] === 'x' ? true : t[3] ? pode(t[3], 1) : pode(M.pm, 1));
+const tabPode = (M, t) => COL() ? (M.c && t[4] !== undefined && (t[4] === 1 || portal(t[4]))) : (t[3] === 'x' ? true : t[3] ? pode(t[3], t[2] || 1) : pode(M.pm, t[2] || 1));
 const modPode = M => COL() ? !!(M.c && (M.k === 'inicio' || abasDe(M).length)) : M.so === 'c' ? false : M.k === 'denuncias' ? true : (pode(M.pm, 1) || abasDe(M).length > 0 && (M.tabs || []).some(t => t[3] && t[3] !== 'x' && pode(t[3], 1)));
 const ALIAS = { painel: 'inicio', colaboradores: 'pessoas', acessos: 'config' };
 const abasDe = M => (M.tabs || []).filter(t => tabPode(M, t));
 function shell(mod, sub) {
   const M = MODS.find(m => m.k === mod), tabs = abasDe(M), aberto = JSON.parse(ls.get('rhc_menu') || '{}'), tab = tabs.find(t => t[0] === (sub || ''));
   const grupo = m => { const T = abasDe(m), on = m.k === mod, open = on || aberto[m.k];
-    return `<div class="grp ${on ? 'on' : ''} ${open && T.length ? 'open' : ''}" data-g="${m.k}"><a class="gh" href="#/${m.k}" data-gk="${m.k}">${ic(m.i)}<span>${m.t}</span>${m.k === 'solicitacoes' ? '<em class="cnt" id="cntCh"></em>' : ''}${T.length ? `<i class="chev">${ic('right')}</i>` : ''}</a>
+    return `<div class="grp ${on ? 'on' : ''} ${open && T.length ? 'open' : ''}" data-g="${m.k}"><a class="gh" href="#/${m.k}" data-gk="${m.k}" title="${h(m.t)}">${ic(m.i)}<span>${m.t}</span>${m.k === 'solicitacoes' ? '<em class="cnt" id="cntCh"></em>' : ''}${T.length ? `<i class="chev">${ic('right')}</i>` : ''}</a>
       ${T.length ? `<div class="gs">${T.map(([k, t]) => `<a href="#/${m.k}${k ? '/' + k : ''}" class="${on && (sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</div>` : ''}</div>`; };
   $('#app').innerHTML = `<div class="app">
-    <aside class="side2" id="side"><a class="brand2" href="#/inicio"><img src="logo-r.png" alt=""><div><b>RH Construções</b><small>R Center Casa &amp; Construção</small></div></a>
+    <aside class="side2" id="side"><a class="brand2" href="#/inicio"><img src="logo-r.png" alt=""><div><b>RH Construções</b><small>R Center Casa &amp; Construção</small></div></a><button class="recolhe" id="recolhe" title="Recolher / expandir menu">${ic('left')}</button>
       <nav class="nav2">${MODS.filter(modPode).map(grupo).join('')}</nav>
       <div class="me2"><button class="avbtn" id="me">${avt(S.user.nome, 'u:' + S.user.login)}<div><b>${h(titulo(S.user.nome).split(' ').slice(0, 2).join(' '))}</b><small>${S.user.dono ? 'Dono do sistema' : h(PERFIS[S.user.perfil] || '')}</small></div>${ic('right')}</button><div id="sync" class="sync"></div></div></aside>
     <div class="scrim" id="scrim"></div>
-    <div class="wrap"><header class="mhead"><button class="btn ghost hamb" id="hamb">${ic('list')}</button><div class="ttl">${tab ? `<small>${M.t}</small>` : ''}<h1>${tab ? tab[1] : M.t}</h1></div><div class="hact" id="hact"></div><button class="bell" id="bell" title="Notificações">${ic('bell')}<em id="bellN"></em></button></header>
+    <div class="wrap"><header class="mhead"><button class="btn ghost hamb" id="hamb">${ic('list')}</button><div class="ttl">${tab ? `<small>${M.t}</small>` : ''}<h1>${tab ? tab[1] : M.t}</h1></div>${tabs.length > 1 ? `<nav class="mtabs2">${tabs.map(([k, t]) => `<a href="#/${M.k}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}<div class="hact" id="hact"></div><button class="bell" id="bell" title="Notificações">${ic('bell')}<em id="bellN"></em></button></header>
     <main class="main" id="view"></main></div></div>`;
   pendUI(); notifUI();
-  $$('.gh').forEach(a => a.onclick = e => { const k = a.dataset.gk, g = a.closest('.grp'); if (!abasDe(MODS.find(m => m.k === k)).length) return; if (k === mod) { e.preventDefault(); g.classList.toggle('open'); } aberto[k] = g.classList.contains('open') || k !== mod; ls.set('rhc_menu', JSON.stringify(aberto)); });
+  $$('.gh').forEach(a => a.onclick = e => { if (document.body.classList.contains('mini2') && innerWidth > 900) return; const k = a.dataset.gk, g = a.closest('.grp'); if (!abasDe(MODS.find(m => m.k === k)).length) return; if (k === mod) { e.preventDefault(); g.classList.toggle('open'); } aberto[k] = g.classList.contains('open') || k !== mod; ls.set('rhc_menu', JSON.stringify(aberto)); });
+  $('#recolhe').onclick = () => { const on = !document.body.classList.contains('mini2'); document.body.classList.toggle('mini2', on); ls.set('rhc_mini', on ? '1' : ''); };
   const side = $('#side'); $('#hamb').onclick = () => document.body.classList.toggle('menu-on'); $('#scrim').onclick = () => document.body.classList.remove('menu-on');
   $$('.nav2 a').forEach(a => a.addEventListener('click', () => { if (a.getAttribute('href') !== '#/' + mod || !a.classList.contains('gh')) document.body.classList.remove('menu-on'); }));
   $('#bell').onclick = e => { e.stopPropagation(); abrirNotif(); };
@@ -386,11 +388,12 @@ function abrirNotif() {
 }
 const acoes = html => { const a = $('#hact'); if (a) a.innerHTML = html || ''; };
 function route() {
-  if (/^#\/(denuncia|acompanhar|convite)(\/|$)/.test(location.hash)) { rotaPublica(); return; }
+  if (/^#\/(denuncia|acompanhar|convite|vagas)(\/|$)/.test(location.hash)) { rotaPublica(); return; }
   if (!S.token || !S.user) return telaLogin();
   let [r, a, b] = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/').map(decodeURIComponent);
   r = ALIAS[r] || r;
   if (r === 'colaborador') { if (!pode('pessoas', 1)) { location.hash = '#/inicio'; return; } S.ro = !pode('pessoas', 2); shell('pessoas', ''); window.scrollTo(0, 0); return pgPerfil(a || ''); }
+  if (r === 'recrutamento' && a === 'vaga' && b && pode('recrutamento', 1)) { S.ro = !pode('recrutamento', 2); shell('recrutamento', ''); window.scrollTo(0, 0); return pgVagaPipeline(b); }
   if (!MODS.some(m => m.k === r)) r = 'inicio';
   { const M = MODS.find(m => m.k === r), T = abasDe(M); if (!modPode(M)) { r = 'inicio'; a = ''; } else if (M.tabs && !T.some(t => t[0] === (a || ''))) { if (!T.length) { r = 'inicio'; a = ''; } else a = T[0][0]; } }
   { const M = MODS.find(m => m.k === r), t = (M.tabs || []).find(x => x[0] === (a || '')); S.ro = COL() || !pode(t && t[3] && t[3] !== 'x' ? t[3] : M.pm, 2); }
@@ -418,7 +421,7 @@ function telaLogin(msg) {
       ${msg ? `<div class="note" style="background:var(--bad-bg);color:var(--bad);margin-bottom:14px">${h(msg)}</div>` : ''}
       <div class="field"><label>Login</label><input class="input" name="login" autocomplete="username" required></div>
       <div class="field"><label>Senha</label><input class="input" name="senha" type="password" autocomplete="current-password" required></div>
-      <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button><div class="loginlinks"><a href="#/denuncia">${ic('shield')} Canal de denúncias</a><a href="#/acompanhar">Acompanhar denúncia</a></div></form></div></div>`;
+      <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button><div class="loginlinks"><a href="#/vagas">${ic('search')} Trabalhe conosco</a><a href="#/denuncia">${ic('shield')} Canal de denúncias</a><a href="#/acompanhar">Acompanhar denúncia</a></div></form></div></div>`;
   $('#fLogin').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target), b = $('button', e.target); rodar(b, async () => {
     const j = await api('ccLogin', { login: fd.get('login').trim(), senha: fd.get('senha') });
     S.token = j.token; S.user = j.user; ls.set('rhc_token', j.token); ls.set('rhc_user', JSON.stringify(j.user));
@@ -761,13 +764,13 @@ function trocarSenha(obrigatorio) {
 }
 
 /* =========================== SOLICITAÇÕES: chamados ao DP e mural de avisos =========================== */
-const CH_TIPOS = ['Requisição de vaga', 'Admissão', 'Desligamento', 'Férias', 'Atestado / ausência', 'Ponto e escala', 'Alteração de cadastro', 'Documento / declaração', 'Benefícios', 'Folha de pagamento', 'Uniforme / EPI', 'Outros'];
+const CH_TIPOS = ['Requisição de vaga', 'Pedido de desligamento', 'Mudança de função / promoção', 'Treinamento', 'Admissão', 'Desligamento', 'Férias', 'Atestado / ausência', 'Ponto e escala', 'Alteração de cadastro', 'Documento / declaração', 'Benefícios', 'Folha de pagamento', 'Uniforme / EPI', 'Outros'];
 const CH_ST = ['Aberto', 'Em andamento', 'Aguardando', 'Concluído'];
 async function pgChamados() {
   const v = $('#view'); v.innerHTML = sk(3);
   try { await tudo(); } catch (e) { return erroV(e); }
   const f = { st: 'abertos', t: '', q: '' };
-  acoes(`<button class="btn primary" id="nCh">${ic('plus')} Abrir chamado</button>`); $('#nCh').onclick = () => formChamado(null);
+  acoes(`${!COL() && pode('recrutamento', 1) ? `<button class="btn" id="nRq">${ic('search')} Requisitar vaga</button>` : ''}<button class="btn primary" id="nCh">${ic('plus')} Abrir chamado</button>`); $('#nCh').onclick = () => formChamado(null); if ($('#nRq')) $('#nRq').onclick = () => carregarRec().then(() => formRequisicao(), () => formRequisicao());
   const L = itens('chamado');
   v.innerHTML = `<div class="chips">${CH_ST.map(s => `<span class="badge ${stCls(s)}" style="font-size:12.5px;padding:6px 11px">${s}: <b>${L.filter(x => (x.status || 'Aberto') === s).length}</b></span>`).join('')}</div>
     <div class="toolbar"><input class="input search" id="q" placeholder="Buscar chamado..."><select class="input" id="fs"><option value="abertos">Em aberto</option>${CH_ST.map(s => `<option>${s}</option>`).join('')}<option value="todos">Todos</option></select><select class="input" id="ft"><option value="">Todos os tipos</option>${CH_TIPOS.map(t => `<option>${t}</option>`).join('')}</select></div>
@@ -780,18 +783,20 @@ async function pgChamados() {
 }
 function formChamado(x) {
   x = x || { k: 'chamado', tipo: '', prio: 'Normal', status: 'Aberto', msgs: [] };
-  const m = modal('Abrir chamado ao DP', `<div class="grid2"><div class="field"><label>Tipo</label><select class="input" id="cT"><option value="">Escolha</option>${CH_TIPOS.map(t => `<option ${x.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Prioridade</label><select class="input" id="cP">${['Normal', 'Alta', 'Urgente'].map(t => `<option ${x.prio === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+  const m = modal('Abrir chamado', `<div class="field"><label>Enviar para</label><div class="seg3" id="cPa">${['DP', 'RH'].map(o => `<button type="button" class="${(x.para || 'DP') === o ? 'on n2' : ''}" data-v="${o}">${o === 'DP' ? 'Departamento Pessoal' : 'RH (vagas, desligamentos, treinamentos)'}</button>`).join('')}</div></div><div class="grid2"><div class="field"><label>Tipo</label><select class="input" id="cT"><option value="">Escolha</option>${CH_TIPOS.map(t => `<option ${x.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Prioridade</label><select class="input" id="cP">${['Normal', 'Alta', 'Urgente'].map(t => `<option ${x.prio === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="field"><label>Assunto</label><input class="input" id="cA" value="${h(x.titulo)}" placeholder="Ex.: vaga de vendedor para cobrir a saída do John"></div>
     ${COL() ? '' : `<div class="field"><label>Colaborador envolvido (opcional)</label>${colabSel('cC', x.colab, true).replace('Todos os colaboradores', 'Nenhum')}</div>`}
-    <div class="field"><label>Descreva o pedido</label><textarea class="input" id="cX" rows="5" placeholder="Explique o que precisa, datas e qualquer detalhe importante.">${h(x.texto)}</textarea></div>`, 'Enviar ao DP', async () => {
-      const o = Object.assign({}, x, { tipo: $('#cT', m).value, prio: $('#cP', m).value, titulo: $('#cA', m).value.trim(), colab: $('#cC', m) ? $('#cC', m).value : (S.user.colab || ''), texto: $('#cX', m).value.trim() });
+    <div class="field"><label>Descreva o pedido</label><textarea class="input" id="cX" rows="5" placeholder="Explique o que precisa, datas e qualquer detalhe importante.">${h(x.texto)}</textarea></div>`, 'Enviar', async () => {
+      const o = Object.assign({}, x, { para: ($('#cPa .on', m) || {}).dataset ? $('#cPa .on', m).dataset.v : 'DP', tipo: $('#cT', m).value, prio: $('#cP', m).value, titulo: $('#cA', m).value.trim(), colab: $('#cC', m) ? $('#cC', m).value : (S.user.colab || ''), texto: $('#cX', m).value.trim() });
       if (!o.tipo || !o.titulo) throw new Error('Escolha o tipo e escreva o assunto.');
-      await salvarItem(o); toast('Chamado enviado ao DP'); route();
+      await salvarItem(o); toast('Chamado enviado ao ' + o.para); route();
     });
+  $$('#cPa button', m).forEach(b => b.onclick = () => { $$('#cPa button', m).forEach(y => y.className = ''); b.className = 'on n2'; });
+  $('#cT', m).addEventListener('change', e => { if (['Requisição de vaga', 'Pedido de desligamento', 'Mudança de função / promoção', 'Treinamento'].includes(e.target.value)) $$('#cPa button', m).forEach(y => y.className = y.dataset.v === 'RH' ? 'on n2' : ''); });
 }
 function verChamado(x) {
   if (!x) return; const podeSt = !GER();
-  const m = modal(x.titulo, `<div class="chips"><span class="badge">${h(x.tipo)}</span><span class="badge ${x.prio === 'Urgente' ? 'b-bad' : x.prio === 'Alta' ? 'b-warn' : ''}">${h(x.prio || 'Normal')}</span><span class="badge ${stCls(x.status)}">${h(x.status || 'Aberto')}</span>${x.colab ? `<span class="badge b-info">${h(titulo(cBy(x.colab).nome))}</span>` : ''}</div>
+  const m = modal(x.titulo, `<div class="chips"><span class="badge b-info">Para ${h(x.para || 'DP')}</span><span class="badge">${h(x.tipo)}</span><span class="badge ${x.prio === 'Urgente' ? 'b-bad' : x.prio === 'Alta' ? 'b-warn' : ''}">${h(x.prio || 'Normal')}</span><span class="badge ${stCls(x.status)}">${h(x.status || 'Aberto')}</span>${x.colab ? `<span class="badge b-info">${h(titulo(cBy(x.colab).nome))}</span>` : ''}</div>
     <div class="thread"><div class="msg">${avt(x.donoNome, 'u:' + x.dono)}<div><b>${h(titulo(x.donoNome))}</b><small>${new Date(x.criadoEm).toLocaleString('pt-BR').slice(0, 17)}</small><p>${h(x.texto || '').replace(/\n/g, '<br>')}</p></div></div>
       ${(x.msgs || []).map(y => `<div class="msg">${avt(y.por, y.login ? 'u:' + y.login : '')}<div><b>${h(titulo(y.por))}</b><small>${new Date(y.em).toLocaleString('pt-BR').slice(0, 17)}${y.st ? ' · mudou para ' + h(y.st) : ''}</small>${y.t ? `<p>${h(y.t).replace(/\n/g, '<br>')}</p>` : ''}</div></div>`).join('')}</div>
     <div class="field" style="margin-top:12px"><label>Responder</label><textarea class="input" id="rT" rows="3" placeholder="Escreva uma resposta..."></textarea></div>
@@ -1448,6 +1453,7 @@ async function rotaPublica() {
   const [r, a] = location.hash.replace(/^#\/?/, '').split('/');
   if (r === 'denuncia') { telaPublica('Canal de denúncias', `<div style="max-width:760px">${denunciaFormHTML()}<p style="margin-top:16px"><a href="#/acompanhar">Já fez uma denúncia? Acompanhe aqui</a></p></div>`);
     denunciaLigar($('#view'), j => { $('#view').innerHTML = `<div style="max-width:620px">${recibo(j)}<p><a href="#/acompanhar">Acompanhar denúncia</a></p></div>`; $('#cpR').onclick = () => { navigator.clipboard && navigator.clipboard.writeText('Protocolo: ' + j.protocolo + ' · Chave: ' + j.chave); toast('Copiado'); }; }); return true; }
+  if (r === 'vagas') { portalVagasPublico(a ? decodeURIComponent(a) : ''); return true; }
   if (r === 'acompanhar') { telaPublica('Acompanhar denúncia', acompanharHTML()); acompanharLigar($('#view')); return true; }
   if (r === 'convite' && a) {
     telaPublica('Seu acesso ao portal do colaborador', sk(2));
@@ -1464,6 +1470,178 @@ async function rotaPublica() {
     return true;
   }
   return false;
+}
+
+/* =========================== RECRUTAMENTO (ATS) =========================== */
+const ETAPAS = ['Novos', 'Triagem', 'Entrevista RH', 'Entrevista com o gestor', 'Teste prático', 'Proposta', 'Contratado', 'Reprovado', 'Desistiu'];
+const ETAPA_COR = { 'Novos': '#2563eb', 'Triagem': '#0ea5e9', 'Entrevista RH': '#8b5cf6', 'Entrevista com o gestor': '#a855f7', 'Teste prático': '#f59e0b', 'Proposta': '#ff6a13', 'Contratado': '#14935a', 'Reprovado': '#d1343f', 'Desistiu': '#64748b' };
+const VAGA_ST = { 'Aguardando aprovação': 'b-warn', 'Rascunho': '', 'Publicada': 'b-ok', 'Pausada': 'b-info', 'Fechada': 'b-bad' };
+const MOTIVOS_REP = ['Sem perfil para a vaga', 'Não compareceu', 'Reprovado na entrevista', 'Reprovado no teste', 'Distância', 'Salário', 'Vaga encerrada', 'Outros'];
+let REC_EM = 0;
+async function carregarRec(forcar) {
+  if (!forcar && S.vagas && Date.now() - REC_EM < 20000) return;
+  if (!S.vagas) { try { const c = JSON.parse(ls.get('rhc_rec_' + String(S.user.login).toLowerCase()) || 'null'); if (c) { S.vagas = c.v; S.cands = c.c; } } catch (e) {} }
+  const p = api('ccVagas').then(j => { S.vagas = j.vagas || []; S.cands = j.cands || []; REC_EM = Date.now(); try { ls.set('rhc_rec_' + String(S.user.login).toLowerCase(), JSON.stringify({ v: S.vagas, c: S.cands })); } catch (e) {} notifUI(); return true; });
+  if (S.vagas && !forcar) { p.then(() => { if (location.hash.startsWith('#/recrutamento')) reRender(); }).catch(() => {}); return; }
+  await p;
+}
+const candsDe = id => (S.cands || []).filter(c => c.vaga === id);
+const linkVaga = id => location.origin + location.pathname + '#/vagas' + (id ? '/' + id : '');
+function salvarVagaBg(v) { const i = S.vagas.findIndex(x => x.id === v.id); if (i >= 0) S.vagas[i] = v; else S.vagas.push(v); bg(async () => { const j = await api('ccVagaSalvar', { vaga: v }); const k = S.vagas.findIndex(x => x.id === j.vaga.id); if (k >= 0) S.vagas[k] = j.vaga; }, 'vaga'); }
+function salvarCandBg(c) { const i = S.cands.findIndex(x => x.id === c.id); if (i >= 0) S.cands[i] = c; else S.cands.push(c); bg(async () => { const j = await api('ccCandSalvar', { cand: c }); const k = S.cands.findIndex(x => x.id === j.cand.id); if (k >= 0) S.cands[k] = j.cand; }, 'candidato'); }
+async function pgVagas() {
+  const v = $('#view'); if (!S.vagas) v.innerHTML = sk(3);
+  try { await tudo(); await carregarRec(); } catch (e) { return erroV(e); }
+  const ed = pode('recrutamento', 2), f = JSON.parse(ls.get('rhc_fv') || '{"st":"ativas","q":""}');
+  acoes(`<button class="btn" id="rq">${ic('chat')} Requisitar vaga</button>${ed ? `<button class="btn primary" id="nv">${ic('plus')} Nova vaga</button>` : ''}`);
+  $('#rq').onclick = () => formRequisicao(); if ($('#nv')) $('#nv').onclick = () => formVaga(null);
+  const V = S.vagas || [], n = s => V.filter(x => x.status === s).length;
+  v.innerHTML = `<div class="kpis k6">${Object.keys(VAGA_ST).map(s => `<div class="kpi"><div class="ic">${ic(s === 'Publicada' ? 'check' : s === 'Aguardando aprovação' ? 'clock' : s === 'Fechada' ? 'bad' : 'list')}</div><div><b>${n(s)}</b><span>${s.toLowerCase()}</span></div></div>`).join('')}<div class="kpi o"><div class="ic">${ic('users')}</div><div><b>${(S.cands || []).filter(c => c.etapa === 'Novos').length}</b><span>candidatos novos</span></div></div></div>
+    <div class="toolbar"><input class="input search" id="q" placeholder="Buscar vaga..." value="${h(f.q)}"><select class="input" id="st"><option value="ativas">Em andamento</option>${Object.keys(VAGA_ST).map(s => `<option>${s}</option>`).join('')}<option value="todas">Todas</option></select></div><div id="lv" class="vgrid"></div>`;
+  $('#st').value = f.st;
+  const draw = () => { const q = norm(f.q), L = V.filter(x => (f.st === 'todas' || (f.st === 'ativas' ? !['Fechada'].includes(x.status) : x.status === f.st)) && (!q || norm([x.titulo, x.cargo, x.setor].join(' ')).includes(q))).sort((a, b) => String(b.atualizadoEm || b.criadoEm).localeCompare(String(a.atualizadoEm || a.criadoEm)));
+    $('#lv').innerHTML = L.length ? L.map(x => { const C = candsDe(x.id), nov = C.filter(c => c.etapa === 'Novos').length, proc = C.filter(c => !['Contratado', 'Reprovado', 'Desistiu', 'Novos'].includes(c.etapa)).length, con = C.filter(c => c.etapa === 'Contratado').length;
+      return `<div class="card vcard"><div class="vh"><span class="badge ${VAGA_ST[x.status] || ''}">${h(x.status)}</span><span class="spacer"></span>${ed ? `<button class="btn ghost sm" data-ev="${h(x.id)}" title="Editar">${ic('edit')}</button>` : ''}</div>
+        <a href="#/recrutamento/vaga/${h(x.id)}" class="vt"><b>${h(x.titulo)}</b><span>${h(titulo(x.setor || ''))}${x.qtd > 1 ? ' · ' + x.qtd + ' vagas' : ''} · ${h(x.contrato || 'CLT')}</span></a>
+        ${x.status === 'Aguardando aprovação' ? `<div class="muted" style="font-size:12.5px">Pedida por ${h(titulo(x.solicitanteNome || ''))} · ${h(x.motivo || '')}${x.substituido ? ' (' + h(x.substituido) + ')' : ''}</div>` : ''}
+        <div class="vn"><div><b>${C.length}</b><span>candidatos</span></div><div><b style="color:var(--info)">${nov}</b><span>novos</span></div><div><b style="color:#8b5cf6">${proc}</b><span>em processo</span></div><div><b style="color:var(--ok)">${con}</b><span>contratados</span></div></div>
+        <div class="va"><a class="btn sm" href="#/recrutamento/vaga/${h(x.id)}">${ic('users')} Ver candidatos</a>${ed && x.status === 'Aguardando aprovação' ? `<button class="btn sm primary" data-ap="${h(x.id)}">${ic('check')} Aprovar</button>` : ''}${x.status === 'Publicada' ? `<button class="btn sm" data-cp="${h(x.id)}">${ic('copy')} Link</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Vaga: ' + x.titulo + ' na R Center Casa & Construção. Candidate-se: ' + linkVaga(x.id))}">${ic('chat')} WhatsApp</a>` : ''}</div></div>`; }).join('') : '<div class="card empty" style="grid-column:1/-1">Nenhuma vaga com esses filtros.</div>';
+    $$('[data-ev]').forEach(b => b.onclick = () => formVaga(V.find(x => x.id === b.dataset.ev)));
+    $$('[data-ap]').forEach(b => b.onclick = () => formVaga(Object.assign({}, V.find(x => x.id === b.dataset.ap), { status: 'Publicada' }), true));
+    $$('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(linkVaga(b.dataset.cp)); toast('Link da vaga copiado'); }); };
+  const sv = () => ls.set('rhc_fv', JSON.stringify(f));
+  $('#q').oninput = e => { f.q = e.target.value; sv(); draw(); }; $('#st').onchange = e => { f.st = e.target.value; sv(); draw(); }; draw();
+}
+function formVaga(x, aprovando) {
+  const novo = !x || !x.id; x = Object.assign({ status: 'Rascunho', qtd: 1, contrato: 'CLT', local: 'R Center Casa & Construção', perguntas: [] }, x || {});
+  const setores = [...new Set((S.colabs || []).map(c => ct(c).setor).filter(Boolean))].sort(), cargos = [...new Set((S.colabs || []).map(c => ct(c).cargo).filter(Boolean))].sort();
+  const m = modal(novo ? 'Nova vaga' : aprovando ? 'Aprovar e publicar vaga' : 'Editar vaga', `<datalist id="dlCg">${cargos.map(c => `<option>${h(titulo(c))}</option>`).join('')}</datalist><datalist id="dlSt">${setores.map(c => `<option>${h(titulo(c))}</option>`).join('')}</datalist>
+    <div class="field"><label>Título da vaga (como aparece no portal)</label><input class="input" id="vT" value="${h(x.titulo)}" placeholder="Ex.: Consultor de Vendas"></div>
+    <div class="grid3"><div class="field"><label>Cargo</label><input class="input" id="vC" list="dlCg" value="${h(x.cargo)}"></div><div class="field"><label>Setor</label><input class="input" id="vS" list="dlSt" value="${h(x.setor)}"></div><div class="field"><label>Quantidade</label><input class="input" type="number" min="1" id="vQ" value="${h(x.qtd)}"></div></div>
+    <div class="grid3"><div class="field"><label>Contrato</label><select class="input" id="vK">${['CLT', 'CLT - experiência', 'Jovem aprendiz', 'Estágio', 'Temporário', 'Intermitente'].map(o => `<option ${x.contrato === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div><div class="field"><label>Salário</label><input class="input" id="vSa" value="${h(x.salario)}" placeholder="Ex.: R$ 1.800,00 + comissão"></div><label class="chk" style="margin-top:22px"><input type="checkbox" id="vMs" ${x.mostrarSalario ? 'checked' : ''}> Mostrar salário no portal</label></div>
+    <div class="grid2"><div class="field"><label>Horário / escala</label><input class="input" id="vH" value="${h(x.horario)}" placeholder="Ex.: 5x2, 07:30 às 16:54"></div><div class="field"><label>Local</label><input class="input" id="vL" value="${h(x.local)}"></div></div>
+    <div class="field"><label>Descrição e atividades</label><textarea class="input" id="vD" rows="4">${h(x.descricao)}</textarea></div>
+    <div class="field"><label>Requisitos</label><textarea class="input" id="vR" rows="3">${h(x.requisitos)}</textarea></div>
+    <div class="field"><label>Benefícios</label><textarea class="input" id="vB" rows="2">${h(x.beneficios)}</textarea></div>
+    <div class="field"><label>Perguntas para o candidato (uma por linha · opcional)</label><textarea class="input" id="vP" rows="3" placeholder="Ex.: Tem disponibilidade para trabalhar aos sábados?">${h((x.perguntas || []).join('\n'))}</textarea></div>
+    <div class="grid2"><div class="field"><label>Situação</label><select class="input" id="vSt">${Object.keys(VAGA_ST).map(o => `<option ${x.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div><div class="field"><label>Encerrar inscrições em (opcional)</label><input class="input" type="date" id="vF" value="${h(x.fim)}"></div></div>
+    <div class="muted" style="font-size:12px">Publicada = aparece no portal de vagas · Pausada = sai do portal mas o processo continua · Fechada = processo encerrado.</div>
+    ${novo ? '' : `<div style="margin-top:12px"><button class="btn sm danger" id="vDel">${ic('trash')} Excluir vaga</button></div>`}`, aprovando ? 'Aprovar e publicar' : 'Salvar', async () => {
+      const o = Object.assign({}, x, { titulo: $('#vT', m).value.trim(), cargo: $('#vC', m).value.trim(), setor: $('#vS', m).value.trim(), qtd: Math.max(1, +$('#vQ', m).value || 1), contrato: $('#vK', m).value, salario: $('#vSa', m).value.trim(), mostrarSalario: $('#vMs', m).checked, horario: $('#vH', m).value.trim(), local: $('#vL', m).value.trim(), descricao: $('#vD', m).value.trim(), requisitos: $('#vR', m).value.trim(), beneficios: $('#vB', m).value.trim(), perguntas: $('#vP', m).value.split('\n').map(s => s.trim()).filter(Boolean), status: $('#vSt', m).value, fim: $('#vF', m).value });
+      if (!o.titulo) throw new Error('Informe o título da vaga.'); if (!o.id) { o.id = novoId(); o.criadoEm = new Date().toISOString(); }
+      o.atualizadoEm = new Date().toISOString(); if (o.status === 'Publicada' && !o.publicadaEm) o.publicadaEm = o.atualizadoEm;
+      salvarVagaBg(o); toast(o.status === 'Publicada' ? 'Vaga publicada no portal' : 'Vaga salva'); route();
+    });
+  if ($('#vDel', m)) $('#vDel', m).onclick = () => { m.remove(); modal('Excluir vaga', `<p>Excluir a vaga <b>${h(x.titulo)}</b> e os <b>${candsDe(x.id).length}</b> candidato(s) dela? Para só tirar do portal, prefira “Pausada” ou “Fechada”.</p>`, 'Excluir', async () => { S.vagas = S.vagas.filter(y => y.id !== x.id); S.cands = S.cands.filter(c => c.vaga !== x.id); bg(() => api('ccVagaExcluir', { id: x.id }), 'exclusão'); toast('Vaga excluída'); location.hash = '#/recrutamento'; }, true); };
+}
+function formRequisicao() {
+  const setores = [...new Set((S.colabs || []).map(c => ct(c).setor).filter(Boolean))].sort();
+  const m = modal('Requisitar vaga ao RH', `<div class="grid2"><div class="field"><label>Cargo</label><input class="input" id="qC" placeholder="Ex.: Operador de caixa"></div><div class="field"><label>Setor</label><select class="input" id="qS">${setores.map(s => `<option>${h(titulo(s))}</option>`).join('')}</select></div></div>
+    <div class="grid3"><div class="field"><label>Quantidade</label><input class="input" type="number" min="1" id="qQ" value="1"></div><div class="field"><label>Motivo</label><select class="input" id="qM"><option>Substituição</option><option>Aumento de quadro</option><option>Temporário / sazonal</option></select></div><div class="field"><label>Contrato</label><select class="input" id="qK"><option>CLT</option><option>Jovem aprendiz</option><option>Temporário</option></select></div></div>
+    <div class="field" id="qSb"><label>Quem será substituído</label>${colabSel('qSu', '', false).replace('Escolha o colaborador', 'Escolha')}</div>
+    <div class="field"><label>Horário / escala</label><input class="input" id="qH"></div>
+    <div class="field"><label>Perfil desejado e observações</label><textarea class="input" id="qO" rows="3"></textarea></div>
+    <div class="muted" style="font-size:12px">A requisição vai para o RH aprovar. Você acompanha em Recrutamento e pelo chamado que é aberto junto.</div>`, 'Enviar requisição', async () => {
+      const sub = $('#qSu', m).value ? cBy($('#qSu', m).value).nome : '', d = { cargo: $('#qC', m).value.trim(), setor: $('#qS', m).value, qtd: +$('#qQ', m).value || 1, motivo: $('#qM', m).value, contrato: $('#qK', m).value, substituido: $('#qM', m).value === 'Substituição' ? sub : '', horario: $('#qH', m).value.trim(), obs: $('#qO', m).value.trim() };
+      if (!d.cargo) throw new Error('Informe o cargo.'); const j = await api('ccVagaRequisitar', { vaga: d }); (S.vagas = S.vagas || []).push(j.vaga);
+      await salvarItem({ k: 'chamado', para: 'RH', tipo: 'Requisição de vaga', prio: 'Normal', status: 'Aberto', msgs: [], titulo: 'Vaga: ' + d.cargo + (d.qtd > 1 ? ' (' + d.qtd + ')' : ''), texto: [d.motivo + (d.substituido ? ' de ' + titulo(d.substituido) : ''), 'Setor: ' + d.setor, d.horario ? 'Horário: ' + d.horario : '', d.obs].filter(Boolean).join('\n'), vaga: j.vaga.id });
+      toast('Requisição enviada ao RH'); route();
+    });
+  $('#qM', m).onchange = e => { $('#qSb', m).style.display = e.target.value === 'Substituição' ? '' : 'none'; };
+}
+async function pgVagaPipeline(id) {
+  const v = $('#view'); if (!S.vagas) v.innerHTML = sk(3);
+  try { await tudo(); await carregarRec(); } catch (e) { return erroV(e); }
+  const x = (S.vagas || []).find(y => y.id === id); if (!x) { v.innerHTML = '<div class="card empty">Vaga não encontrada. <a href="#/recrutamento">Voltar</a></div>'; return; }
+  const ed = pode('recrutamento', 2);
+  acoes(`<a class="btn ghost" href="#/recrutamento">${ic('back')} Vagas</a>${ed ? `<button class="btn" id="ev">${ic('edit')} Editar vaga</button><button class="btn primary" id="nc">${ic('plus')} Adicionar candidato</button>` : ''}`);
+  if ($('#ev')) { $('#ev').onclick = () => formVaga(x); $('#nc').onclick = () => formCand({ vaga: x.id }); }
+  const C = candsDe(x.id);
+  v.innerHTML = `<div class="card vtop"><div><span class="badge ${VAGA_ST[x.status] || ''}">${h(x.status)}</span><h2>${h(x.titulo)}</h2><div class="muted">${h(titulo(x.setor || ''))} · ${h(x.contrato || '')}${x.qtd > 1 ? ' · ' + x.qtd + ' vagas' : ''}${x.horario ? ' · ' + h(x.horario) : ''}</div></div><span class="spacer"></span>${x.status === 'Publicada' ? `<button class="btn sm" id="cpl">${ic('copy')} Copiar link da vaga</button>` : ''}</div>
+    <div class="kanban">${ETAPAS.map(e => { const L = C.filter(c => (c.etapa || 'Novos') === e).sort((a, b) => String(b.atualizadoEm || b.criadoEm).localeCompare(String(a.atualizadoEm || a.criadoEm)));
+      return `<div class="kcol" data-et="${h(e)}"><div class="kh" style="--kc:${ETAPA_COR[e]}"><b>${e}</b><span>${L.length}</span></div><div class="kb">${L.map(c => `<div class="kc" draggable="${ed}" data-cd="${h(c.id)}"><b>${h(titulo(c.nome))}</b><span>${h(c.cidade || '')}${c.bairro ? ' · ' + h(c.bairro) : ''}</span><small>${h(c.origem || '')} · ${new Date(c.criadoEm).toLocaleDateString('pt-BR')}${c.cv ? ' · ' + ic('file') : ''}</small></div>`).join('') || '<div class="kz">—</div>'}</div></div>`; }).join('')}</div>`;
+  if ($('#cpl')) $('#cpl').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(linkVaga(x.id)); toast('Link copiado'); };
+  let arr = null;
+  $$('.kc').forEach(k => { k.onclick = () => verCand(S.cands.find(c => c.id === k.dataset.cd)); k.addEventListener('dragstart', e => { arr = k.dataset.cd; k.classList.add('arrastando'); try { e.dataTransfer.setData('text/plain', arr); } catch (er) {} }); k.addEventListener('dragend', () => k.classList.remove('arrastando')); });
+  if (ed) $$('.kcol').forEach(col => { col.addEventListener('dragover', e => { if (arr) { e.preventDefault(); col.classList.add('alvo'); } }); col.addEventListener('dragleave', () => col.classList.remove('alvo'));
+    col.addEventListener('drop', e => { e.preventDefault(); col.classList.remove('alvo'); const c = S.cands.find(y => y.id === arr); arr = null; if (!c || c.etapa === col.dataset.et) return; moverCand(c, col.dataset.et); }); });
+}
+function moverCand(c, etapa) {
+  const go = motivo => { const o = Object.assign({}, c, { etapa, motivo: motivo || '', atualizadoEm: new Date().toISOString() }); (o.historico = (o.historico || []).slice()).push({ em: o.atualizadoEm, por: S.user.nome, t: 'Etapa: ' + c.etapa + ' → ' + etapa + (motivo ? ' (' + motivo + ')' : '') }); salvarCandBg(o); if (etapa === 'Contratado' && !c.colab) contratar(o); else reRender(); };
+  if (etapa === 'Reprovado' || etapa === 'Desistiu') { const m = modal('Motivo', `<div class="field"><label>Motivo</label><select class="input" id="mm">${(etapa === 'Desistiu' ? ['Desistiu do processo', 'Aceitou outra proposta', 'Distância', 'Salário', 'Não respondeu'] : MOTIVOS_REP).map(o => `<option>${o}</option>`).join('')}</select></div>`, 'Confirmar', async () => go($('#mm', m).value)); return; }
+  go('');
+}
+function contratar(c) { modal('Contratar ' + titulo(c.nome), `<p>Isso cria o cadastro de <b>${h(titulo(c.nome))}</b> em Pessoas (com o currículo na pasta) para o DP seguir com a admissão.</p><div class="field"><label>Data de admissão prevista</label><input class="input" type="date" id="ad"></div>`, 'Criar cadastro', async m => { const j = await api('ccCandContratar', { id: c.id, admissao: $('#ad', m).value }); S.cands[S.cands.findIndex(x => x.id === c.id)] = j.cand; (S.colabs = S.colabs || []).push(j.colab); cacheGravar(); toast('Cadastro criado em Pessoas'); location.hash = '#/colaborador/' + j.colab.id; }); }
+function formCand(c) {
+  c = Object.assign({ etapa: 'Novos', origem: 'Indicação' }, c);
+  const m = modal(c.id ? 'Editar candidato' : 'Adicionar candidato', `<div class="field"><label>Nome completo</label><input class="input" id="cN" value="${h(c.nome ? titulo(c.nome) : '')}"></div>
+    <div class="grid3"><div class="field"><label>Telefone</label><input class="input" id="cT" value="${h(c.telefone)}"></div><div class="field"><label>E-mail</label><input class="input" id="cE" value="${h(c.email)}"></div><div class="field"><label>Nascimento</label><input class="input" type="date" id="cNs" value="${h(c.nasc)}"></div></div>
+    <div class="grid3"><div class="field"><label>Cidade</label><input class="input" id="cCi" value="${h(c.cidade)}"></div><div class="field"><label>Bairro</label><input class="input" id="cB" value="${h(c.bairro)}"></div><div class="field"><label>Origem</label><select class="input" id="cO">${['Indicação', 'Portal de vagas', 'WhatsApp', 'Banco de currículos', 'Sine', 'Indeed', 'Redes sociais', 'Outros'].map(o => `<option ${c.origem === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
+    <div class="field"><label>Vaga</label><select class="input" id="cV">${(S.vagas || []).filter(v => v.status !== 'Fechada' || v.id === c.vaga).map(v => `<option value="${h(v.id)}" ${c.vaga === v.id ? 'selected' : ''}>${h(v.titulo)}</option>`).join('')}</select></div>
+    <div class="field"><label>Experiência / observações</label><textarea class="input" id="cX" rows="3">${h(c.experiencia)}</textarea></div>`, 'Salvar', async () => {
+      const o = Object.assign({}, c, { nome: $('#cN', m).value.trim().toUpperCase(), telefone: $('#cT', m).value.trim(), email: $('#cE', m).value.trim(), nasc: $('#cNs', m).value, cidade: $('#cCi', m).value.trim(), bairro: $('#cB', m).value.trim(), origem: $('#cO', m).value, vaga: $('#cV', m).value, experiencia: $('#cX', m).value.trim() });
+      if (o.nome.split(' ').length < 2) throw new Error('Informe o nome completo.'); if (!o.id) { o.id = novoId(); o.criadoEm = new Date().toISOString(); o.historico = [{ em: o.criadoEm, por: S.user.nome, t: 'Cadastrado por ' + titulo(S.user.nome) }]; }
+      o.atualizadoEm = new Date().toISOString(); salvarCandBg(o); toast('Candidato salvo'); reRender() || route();
+    });
+}
+function verCand(c) {
+  if (!c) return; const x = (S.vagas || []).find(v => v.id === c.vaga) || {}, ed = pode('recrutamento', 2), tel = String(c.telefone || '').replace(/\D/g, '');
+  const m = modal(titulo(c.nome), `<div class="chips"><span class="badge" style="background:${ETAPA_COR[c.etapa] || '#888'};color:#fff;border:0">${h(c.etapa)}</span><span class="badge">${h(x.titulo || '')}</span><span class="badge">${h(c.origem || '')}</span>${c.motivo ? `<span class="badge b-bad">${h(c.motivo)}</span>` : ''}</div>
+    <div class="view">${[['Telefone', c.telefone], ['E-mail', c.email], ['Cidade', [c.cidade, c.bairro].filter(Boolean).join(' · ')], ['Nascimento', c.nasc ? br(c.nasc) + ' (' + idade(c.nasc) + ' anos)' : ''], ['Inscrição', new Date(c.criadoEm).toLocaleDateString('pt-BR')]].map(([t, v]) => `<div><span>${t}</span><b>${h(v || '—')}</b></div>`).join('')}</div>
+    ${c.experiencia ? `<div class="aviso" style="cursor:default;margin-top:10px"><b>Experiência</b><p style="white-space:pre-wrap">${h(c.experiencia)}</p></div>` : ''}
+    ${(x.perguntas || []).length && (c.respostas || []).length ? `<div class="aviso" style="cursor:default"><b>Respostas</b>${x.perguntas.map((p, i) => `<p><small>${h(p)}</small><br>${h(c.respostas[i] || '—')}</p>`).join('')}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${c.cv ? `<button class="btn sm" id="cv" data-busy="Abrindo...">${ic('file')} Currículo</button>` : ''}${tel ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/55${tel}">${ic('chat')} WhatsApp</a>` : ''}${c.colab ? `<a class="btn sm" href="#/colaborador/${h(c.colab)}">${ic('users')} Cadastro no DP</a>` : ''}${ed ? `<button class="btn sm" id="ce">${ic('edit')} Editar</button><button class="btn sm danger" id="cx">${ic('trash')}</button>` : ''}</div>
+    ${ed ? `<div class="field"><label>Mover para a etapa</label><div class="etps">${ETAPAS.map(e => `<button type="button" class="btn sm ${c.etapa === e ? 'on' : ''}" data-et="${h(e)}" style="--kc:${ETAPA_COR[e]}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label>Anotação (entrevista, teste, retorno)</label><textarea class="input" id="cn" rows="2"></textarea></div>` : ''}
+    <div class="thread">${[...(c.notas || []).map(n => ({ em: n.em, t: n.t, por: n.por, nota: 1 })), ...(c.historico || [])].sort((a, b) => String(b.em).localeCompare(String(a.em))).map(n => `<div class="msg"><div ${n.nota ? '' : 'style="background:#f3f5fa"'}><b>${n.nota ? h(titulo(n.por || '')) : 'Histórico'}</b><small>${new Date(n.em).toLocaleString('pt-BR').slice(0, 17)}</small><p>${h(n.t)}</p></div></div>`).join('')}</div>`, ed ? 'Salvar anotação' : 'Fechar', async () => {
+      if (!ed) return; const t = $('#cn', m).value.trim(); if (!t) return; const o = Object.assign({}, c, { notas: (c.notas || []).concat([{ em: new Date().toISOString(), por: S.user.nome, t }]), atualizadoEm: new Date().toISOString() }); salvarCandBg(o); toast('Anotação salva'); });
+  if ($('#cv', m)) $('#cv', m).onclick = e => { const w = window.open('', '_blank'); rodar(e.currentTarget, async () => { const j = await api('ccCandCv', { id: c.id }), bin = atob(j.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const url = URL.createObjectURL(new Blob([u8], { type: j.arquivo.tipo })); if (w) w.location = url; }); };
+  $$('[data-et]', m).forEach(b => b.onclick = () => { if (b.dataset.et === c.etapa) return; m.remove(); moverCand(c, b.dataset.et); });
+  if ($('#ce', m)) $('#ce', m).onclick = () => { m.remove(); formCand(c); };
+  if ($('#cx', m)) $('#cx', m).onclick = () => { m.remove(); modal('Excluir candidato', `<p>Excluir <b>${h(titulo(c.nome))}</b> e o currículo dele?</p>`, 'Excluir', async () => { S.cands = S.cands.filter(y => y.id !== c.id); bg(() => api('ccCandExcluir', { id: c.id }), 'exclusão'); toast('Candidato excluído'); reRender(); }, true); };
+}
+async function pgCandidatos() {
+  const v = $('#view'); if (!S.vagas) v.innerHTML = sk(3);
+  try { await tudo(); await carregarRec(); } catch (e) { return erroV(e); }
+  acoes(pode('recrutamento', 2) ? `<button class="btn primary" id="nc">${ic('plus')} Adicionar candidato</button>` : ''); if ($('#nc')) $('#nc').onclick = () => formCand({ vaga: ((S.vagas || []).find(x => x.status === 'Publicada') || {}).id });
+  const f = { q: '', vg: '', et: '' };
+  v.innerHTML = `<div class="toolbar"><input class="input search" id="q" placeholder="Buscar por nome, telefone, cidade..."><select class="input" id="vg"><option value="">Todas as vagas</option>${(S.vagas || []).map(x => `<option value="${h(x.id)}">${h(x.titulo)}</option>`).join('')}</select><select class="input" id="et"><option value="">Todas as etapas</option>${ETAPAS.map(e => `<option>${e}</option>`).join('')}</select><span class="badge" id="n"></span></div>
+    <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Candidato</th><th>Vaga</th><th>Etapa</th><th>Cidade</th><th>Telefone</th><th>Origem</th><th>Inscrição</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  const draw = () => { const q = norm(f.q), R = (S.cands || []).filter(c => (!f.vg || c.vaga === f.vg) && (!f.et || c.etapa === f.et) && (!q || norm([c.nome, c.telefone, c.cidade, c.bairro].join(' ')).includes(q))).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+    $('#n').textContent = R.length + ' candidato(s)';
+    $('#tb').innerHTML = R.length ? R.slice(0, 500).map(c => `<tr class="click" data-cd="${h(c.id)}"><td><b>${h(titulo(c.nome))}</b>${c.cv ? ` <span class="muted">${ic('file')}</span>` : ''}</td><td>${h(((S.vagas || []).find(x => x.id === c.vaga) || {}).titulo || '—')}</td><td><span class="badge" style="background:${ETAPA_COR[c.etapa] || '#888'};color:#fff;border:0">${h(c.etapa)}</span></td><td>${h([c.cidade, c.bairro].filter(Boolean).join(' · '))}</td><td>${h(c.telefone || '')}</td><td>${h(c.origem || '')}</td><td>${new Date(c.criadoEm).toLocaleDateString('pt-BR')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Nenhum candidato.</td></tr>';
+    $$('#tb tr[data-cd]').forEach(tr => tr.onclick = () => verCand(S.cands.find(c => c.id === tr.dataset.cd))); };
+  $('#q').oninput = e => { f.q = e.target.value; draw(); }; $('#vg').onchange = e => { f.vg = e.target.value; draw(); }; $('#et').onchange = e => { f.et = e.target.value; draw(); }; draw();
+}
+async function pgPortalVagas() {
+  const v = $('#view'); try { await tudo(); await carregarRec(); } catch (e) { return erroV(e); }
+  const link = linkVaga(''), P = (S.vagas || []).filter(x => x.status === 'Publicada');
+  acoes(`<button class="btn" id="cp">${ic('copy')} Copiar link</button><a class="btn primary" target="_blank" rel="noopener" href="${h(link)}">${ic('eye')} Abrir o portal</a>`); $('#cp').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(link); toast('Link do portal copiado'); };
+  v.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="card-h">${ic('home')}<div><h3>Portal de vagas</h3><div class="sub">página pública, sem login, onde o candidato vê as vagas e se candidata com currículo</div></div></div><div class="note"><b class="mono">${h(link)}</b><br>Divulgue no WhatsApp, Instagram ou em cartaz com QR code. Cada vaga também tem link próprio.</div></div>
+    <div class="card"><div class="card-h">${ic('check')}<h3>No ar agora</h3><span class="spacer"></span><span class="badge">${P.length}</span></div>${P.length ? P.map(x => `<div class="li"><div class="t"><b>${h(x.titulo)}</b><span>${h(titulo(x.setor || ''))} · publicada em ${x.publicadaEm ? new Date(x.publicadaEm).toLocaleDateString('pt-BR') : '—'} · ${candsDe(x.id).length} candidato(s)</span></div><a class="btn sm" href="#/recrutamento/vaga/${h(x.id)}">Candidatos</a></div>`).join('') : '<div class="vz">Nenhuma vaga publicada. Em Vagas, mude a situação para “Publicada”.</div>'}</div>`;
+}
+/* portal público de vagas */
+async function portalVagasPublico(id) {
+  telaPublica('Trabalhe conosco', sk(2));
+  let V; try { V = (await apiPub('ccVagasPub')).vagas || []; } catch (e) { $('#view').innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+  const x = id && V.find(y => y.id === id);
+  if (!id) { $('#view').innerHTML = `<p class="muted" style="margin-top:-6px">Venha fazer parte da equipe da R Center Casa &amp; Construção.</p>${V.length ? `<div class="vgrid">${V.map(y => `<a class="card vcard pubv" href="#/vagas/${h(y.id)}"><b>${h(y.titulo)}</b><span class="muted">${h(titulo(y.setor || ''))} · ${h(y.contrato || '')}${y.qtd > 1 ? ' · ' + y.qtd + ' vagas' : ''}</span>${y.salario ? `<span class="badge b-ok">${h(y.salario)}</span>` : ''}<span class="btn sm primary" style="margin-top:auto">Ver vaga e candidatar</span></a>`).join('')}</div>` : '<div class="card empty">Nenhuma vaga aberta no momento. Volte em breve!</div>'}`; return; }
+  if (!x) { $('#view').innerHTML = '<div class="card empty">Esta vaga não está mais aberta. <a href="#/vagas">Ver outras vagas</a></div>'; return; }
+  const sec = (t, s) => s ? `<h3 class="vsec">${t}</h3><p style="white-space:pre-wrap">${h(s)}</p>` : '';
+  $('#view').innerHTML = `<p><a href="#/vagas">← todas as vagas</a></p><div class="card"><h2 style="margin:0 0 4px">${h(x.titulo)}</h2><div class="chips"><span class="badge">${h(titulo(x.setor || ''))}</span><span class="badge">${h(x.contrato || '')}</span>${x.horario ? `<span class="badge">${h(x.horario)}</span>` : ''}${x.salario ? `<span class="badge b-ok">${h(x.salario)}</span>` : ''}${x.local ? `<span class="badge">${h(x.local)}</span>` : ''}</div>${sec('Sobre a vaga', x.descricao)}${sec('Requisitos', x.requisitos)}${sec('Benefícios', x.beneficios)}</div>
+    <form class="card" id="fCand" style="margin-top:14px"><h3 style="margin-top:0">Candidate-se</h3>
+      <div class="field"><label>Nome completo</label><input class="input" name="nome" required></div>
+      <div class="grid3"><div class="field"><label>WhatsApp</label><input class="input" name="telefone" inputmode="tel" required placeholder="(85) 9...."></div><div class="field"><label>E-mail</label><input class="input" type="email" name="email"></div><div class="field"><label>Data de nascimento</label><input class="input" type="date" name="nasc"></div></div>
+      <div class="grid2"><div class="field"><label>Cidade</label><input class="input" name="cidade"></div><div class="field"><label>Bairro</label><input class="input" name="bairro"></div></div>
+      ${(x.perguntas || []).map((p, i) => `<div class="field"><label>${h(p)}</label><input class="input" name="r${i}"></div>`).join('')}
+      <div class="field"><label>Experiências anteriores</label><textarea class="input" name="experiencia" rows="3"></textarea></div>
+      <div class="field"><label>Currículo (opcional · PDF, Word ou foto · até 5 MB)</label><input class="input" type="file" name="cv" accept=".pdf,.doc,.docx,image/*"></div>
+      <label class="chk" style="white-space:normal;align-items:flex-start"><input type="checkbox" name="lgpd" required> Autorizo o uso dos meus dados pela R Center Casa &amp; Construção somente para este e outros processos seletivos, conforme a LGPD.</label>
+      <button class="btn primary block" data-busy="Enviando..." style="margin-top:10px">Enviar candidatura</button></form>`;
+  $('#fCand').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); rodar($('button', e.target), async () => {
+    const p = { vaga: x.id, cand: { nome: fd.get('nome'), telefone: fd.get('telefone'), email: fd.get('email'), nasc: fd.get('nasc'), cidade: fd.get('cidade'), bairro: fd.get('bairro'), experiencia: fd.get('experiencia'), lgpd: !!fd.get('lgpd'), respostas: (x.perguntas || []).map((q, i) => fd.get('r' + i) || '') } }, f = fd.get('cv');
+    if (f && f.size) { if (f.size > 5 * 1048576) throw new Error('Currículo maior que 5 MB.'); const a = await prepararArq(f); p.b64 = a.b64; p.nomeArq = a.nome; p.tipoArq = a.tipo; }
+    const j = await apiPub('ccCandidatar', p); $('#view').innerHTML = `<div class="card recibo"><div class="ok">${ic('check')}</div><h2>${j.repetida ? 'Você já tinha se candidatado' : 'Candidatura enviada!'}</h2><p>Obrigado pelo interesse em trabalhar na R Center Casa &amp; Construção. Se o seu perfil combinar com a vaga, entraremos em contato pelo WhatsApp informado.</p><a class="btn" href="#/vagas">Ver outras vagas</a></div>`; }); };
 }
 
 /* =========================== PORTAL DO COLABORADOR =========================== */
@@ -1538,7 +1716,7 @@ async function pgMinhaEscala() {
 }
 
 const PAGINAS = { inicio: pgInicio, solicitacoes: pgChamados, 'solicitacoes/avisos': pgAvisos, pessoas: pgLista, 'pessoas/organograma': pgOrganograma, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
-Object.assign(PAGINAS, { inicio: () => COL() ? pgInicioColab() : pgInicio(), 'pessoas/administracao': pgAdmAcessos, 'config/permissoes': pgPermissoes, denuncias: pgDenuncias, 'denuncias/nova': pgDenunciaNova, 'denuncias/acompanhar': pgDenunciaAcompanhar, meu: pgMeusDados, 'meu/documentos': pgMeusDocs, 'meu/ferias': pgMinhasFerias, 'meu/ocorrencias': pgMinhasOcorr, 'meu/escala': pgMinhaEscala });
+Object.assign(PAGINAS, { inicio: () => COL() ? pgInicioColab() : pgInicio(), 'pessoas/administracao': pgAdmAcessos, 'config/permissoes': pgPermissoes, denuncias: pgDenuncias, 'denuncias/nova': pgDenunciaNova, 'denuncias/acompanhar': pgDenunciaAcompanhar, recrutamento: pgVagas, 'recrutamento/candidatos': pgCandidatos, 'recrutamento/portal': pgPortalVagas, meu: pgMeusDados, 'meu/documentos': pgMeusDocs, 'meu/ferias': pgMinhasFerias, 'meu/ocorrencias': pgMinhasOcorr, 'meu/escala': pgMinhaEscala });
 
 /* modal */
 function modal(tit, corpo, okTxt, onOk, perigo) {
@@ -1554,8 +1732,9 @@ function modal(tit, corpo, okTxt, onOk, perigo) {
 
 /* início */
 (async () => {
-  if (/^#\/(denuncia|acompanhar|convite)(\/|$)/.test(location.hash)) return rotaPublica();
+  if (/^#\/(denuncia|acompanhar|convite|vagas)(\/|$)/.test(location.hash)) return rotaPublica();
   if (!S.token) return telaLogin();
+  if (ls.get('rhc_mini')) document.body.classList.add('mini2');
   let u = null; try { u = JSON.parse(ls.get('rhc_user') || 'null'); } catch (e) {}
   if (u) { S.user = u; cacheLer(); route(); } // abre na hora com o que já está no aparelho
   else $('#app').innerHTML = '<div style="display:grid;place-items:center;height:100vh"><span class="spin" style="width:28px;height:28px;color:var(--navy)"></span></div>';

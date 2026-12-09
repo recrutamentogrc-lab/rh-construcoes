@@ -1,1 +1,1 @@
-versao: RH Construcoes 4.0 - perfis e permissoes, portal do colaborador com convites, canal de denuncias 2026-12-09
+versao: RH Construcoes 5.0 - recrutamento (vagas, candidatos, portal de vagas), chamados DP/RH, menu recolhivel 2026-12-09
