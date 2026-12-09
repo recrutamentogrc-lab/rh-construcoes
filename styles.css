@@ -229,3 +229,4 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 .av{flex:none}.hcol{min-width:0}.hgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr)}
 .hc .card-h{flex-wrap:wrap}.hc .card-h h3{white-space:nowrap}
 .hcol{grid-template-columns:minmax(0,1fr)}
+.cnt:empty,.bell em:empty{display:none}
