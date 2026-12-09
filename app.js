@@ -53,7 +53,7 @@ async function api(action, payload = {}) {
     let j = null;
     try { const r = await fetch(CFG.API_URL, { method: 'POST', body }); j = JSON.parse(await r.text()); } catch (e) { j = null; }
     if (j && !(j.app && j.versao && !('error' in j))) {
-      if (j.auth === false && action !== 'login') { sair(true); throw new Error('Sua sessão expirou. Entre novamente.'); }
+      if (j.auth === false && action !== 'ccLogin') { sair(true); throw new Error('Sua sessão expirou. Entre novamente.'); }
       if (!j.ok) throw new Error(j.error || 'Não foi possível concluir.');
       return j;
     }
@@ -106,6 +106,7 @@ function experiencia(c) { // vencimentos do contrato de experiência
 
 /* ---------- telas ---------- */
 const ROTAS = { painel: pgPainel, colaboradores: pgLista, colaborador: pgPerfil, acessos: pgAcessos };
+const PERFIS = { ADMIN: 'Administrador', DP: 'Departamento Pessoal' };
 function shell(rota) {
   const adm = S.user && S.user.adm;
   const nav = [['painel', 'home', 'Painel'], ['colaboradores', 'users', 'Colaboradores']];
@@ -114,11 +115,12 @@ function shell(rota) {
     <aside class="side"><div class="brand"><div class="brand-mark">RC</div><div>RH Construções<small>R Center Casa &amp; Construção</small></div></div>
       <nav class="nav">${nav.map(([k, i, t]) => `<a href="#/${k}" class="${rota === k || (k === 'colaboradores' && rota === 'colaborador') ? 'on' : ''}">${ic(i)} ${t}</a>`).join('')}
         <div class="sec">Próximas etapas</div>${breve.map(([i, t]) => `<a class="off">${ic(i)} ${t}<span class="soon">em breve</span></a>`).join('')}
-        ${adm ? `<div class="sec">Administração</div><a href="#/acessos" class="${rota === 'acessos' ? 'on' : ''}">${ic('key')} Acessos</a>` : ''}</nav>
+        <div class="sec">Conta</div>${adm ? `<a href="#/acessos" class="${rota === 'acessos' ? 'on' : ''}">${ic('key')} Usuários e acessos</a>` : ''}${S.user.dono ? '' : `<a href="#" id="minhaSenha">${ic('shield')} Trocar minha senha</a>`}</nav>
       <div class="me"><div class="av">${h(ini(S.user.nome))}</div><div style="flex:1;min-width:0"><b>${h(titulo(S.user.nome))}</b><span style="opacity:.7">${h(S.user.login)}</span></div><button class="btn ghost sm" id="sair" title="Sair" style="color:#fff">${ic('out')}</button></div></aside>
     <main class="main" id="view"></main></div>
     <nav class="mbar">${nav.map(([k, i, t]) => `<a href="#/${k}" class="${rota === k || (k === 'colaboradores' && rota === 'colaborador') ? 'on' : ''}">${ic(i)}${t}</a>`).join('')}${adm ? `<a href="#/acessos" class="${rota === 'acessos' ? 'on' : ''}">${ic('key')}Acessos</a>` : ''}<a href="#" id="sair2">${ic('out')}Sair</a></nav>`;
   $('#sair').onclick = () => sair(); $('#sair2').onclick = e => { e.preventDefault(); sair(); };
+  if ($('#minhaSenha')) $('#minhaSenha').onclick = e => { e.preventDefault(); trocarSenha(false); };
 }
 function route() {
   if (!S.token || !S.user) return telaLogin();
@@ -137,19 +139,18 @@ function telaLogin(msg) {
       <div><h1>RH Construções</h1><p>O Departamento Pessoal da R Center Casa &amp; Construção em um só lugar: cadastro completo de cada colaborador, pasta com os documentos escaneados, admissão, aniversários e tempo de empresa.</p>
       <ul><li>${ic('users')} Cadastro no padrão do eSocial</li><li>${ic('folder')} Pasta individual com os documentos</li><li>${ic('cake')} Aniversários e tempo de empresa</li><li>${ic('clock')} Vencimento da experiência</li></ul></div>
       <small style="opacity:.6">Grupo R Center · uso interno · dados protegidos pela LGPD</small></div>
-    <div class="login-box"><form class="login-card" id="fLogin"><h2>Entrar</h2><p class="muted">Use o mesmo login e senha do Quadro (RH GRC).</p>
+    <div class="login-box"><form class="login-card" id="fLogin"><h2>Entrar</h2><p class="muted">Entre com o login e a senha que o administrador criou para você.</p>
       ${msg ? `<div class="note" style="background:var(--bad-bg);color:var(--bad);margin-bottom:14px">${h(msg)}</div>` : ''}
       <div class="field"><label>Login</label><input class="input" name="login" autocomplete="username" required></div>
       <div class="field"><label>Senha</label><input class="input" name="senha" type="password" autocomplete="current-password" required></div>
       <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button></form></div></div>`;
   $('#fLogin').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target), b = $('button', e.target); rodar(b, async () => {
-    const j = await api('login', { login: fd.get('login').trim(), senha: fd.get('senha') });
-    S.token = j.token; ls.set('rhc_token', j.token);
-    try { const m = await api('ccMe'); S.user = m.user; } catch (er) { S.token = ''; ls.del('rhc_token'); throw er; }
-    route();
+    const j = await api('ccLogin', { login: fd.get('login').trim(), senha: fd.get('senha') });
+    S.token = j.token; S.user = j.user; ls.set('rhc_token', j.token);
+    route(); if (S.user.trocar) trocarSenha(true);
   }); };
 }
-function sair(expirou) { if (S.token && !expirou) api('logout', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
+function sair(expirou) { if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
 
 /* painel */
 async function pgPainel() {
@@ -397,22 +398,49 @@ function fichaPDF(c) {
   w.document.close();
 }
 
-/* acessos (administrador) */
+/* usuários e acessos (administrador) */
 async function pgAcessos() {
   const v = $('#view'); if (!S.user.adm) { v.innerHTML = '<div class="card empty">Só o administrador vê esta tela.</div>'; return; }
-  v.innerHTML = `<div class="top"><div><h1>Acessos</h1><div class="sub">Quem pode entrar no RH Construções, além dos administradores do Quadro</div></div></div>${sk(2)}`;
-  let j; try { j = await api('ccAcesso'); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
-  let L = j.lista || [];
+  const topo = `<div class="top"><div><h1>Usuários e acessos</h1><div class="sub">Quem pode entrar no RH Construções</div></div><span class="spacer"></span><button class="btn primary" id="novoU">${ic('plus')} Criar acesso</button></div>`;
+  v.innerHTML = topo + sk(2);
+  let U = [], dono = '';
+  const carregarU = async (op, p) => { const r = await api(op || 'ccUsuarios', p || {}); U = r.usuarios || []; dono = r.dono || ''; };
+  try { await carregarU(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
   const draw = () => {
-    v.innerHTML = `<div class="top"><div><h1>Acessos</h1><div class="sub">Quem pode entrar no RH Construções, além dos administradores do Quadro</div></div></div>
-    <div class="card" style="max-width:680px"><div class="note" style="margin-bottom:14px">${ic('shield')} A pessoa entra com o mesmo login e senha do Quadro (RH GRC). Se ela ainda não tem login no Quadro, crie primeiro lá em Administração → Usuários e depois adicione o login aqui.</div>
-      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="input" id="lg" placeholder="Login da pessoa no Quadro"><button class="btn primary" id="add">${ic('plus')} Liberar</button></div>
-      ${L.length ? L.map((x, i) => `<div class="li"><div class="av">${h(x.slice(0, 2).toUpperCase())}</div><div class="t"><b class="mono">${h(x)}</b><span>acesso total ao RH Construções</span></div><button class="btn sm danger" data-rm="${i}">Remover</button></div>`).join('') : '<div class="empty">Só os administradores têm acesso por enquanto.</div>'}</div>`;
-    const salvar = async nova => { const r = await api('ccAcesso', { lista: nova }); L = r.lista || []; draw(); };
-    $('#add').onclick = e => rodar(e.currentTarget, async () => { const x = $('#lg').value.trim(); if (!x) throw new Error('Digite o login.'); if (L.some(y => y.toLowerCase() === x.toLowerCase())) throw new Error('Esse login já tem acesso.'); await salvar(L.concat(x)); toast('Acesso liberado para ' + x); });
-    $$('[data-rm]').forEach(b => b.onclick = () => rodar(b, async () => { await salvar(L.filter((y, i) => i !== +b.dataset.rm)); toast('Acesso removido'); }));
+    v.innerHTML = topo + `<div class="card"><div class="tblw"><table class="tbl"><thead><tr><th>Pessoa</th><th>Login</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead><tbody>
+      <tr><td><div class="who"><div class="av">${h(ini(S.user.dono ? S.user.nome : 'Dono'))}</div><div><b>${h(S.user.dono ? titulo(S.user.nome) : 'Dono do sistema')}</b><span>entra com o login e a senha do Quadro</span></div></div></td><td class="mono">${h(dono)}</td><td><span class="badge b-acc">Dono</span></td><td><span class="badge b-ok">Ativo</span></td><td>—</td><td></td></tr>
+      ${U.map(u => `<tr><td><div class="who"><div class="av">${h(ini(u.nome))}</div><div><b>${h(titulo(u.nome))}</b><span>criado em ${new Date(u.criadoEm).toLocaleDateString('pt-BR')}${u.trocar ? ' · vai trocar a senha no 1º acesso' : ''}</span></div></div></td><td class="mono">${h(u.login)}</td><td><span class="badge ${u.perfil === 'ADMIN' ? 'b-info' : ''}">${h(PERFIS[u.perfil] || u.perfil)}</span></td><td>${u.ativo ? '<span class="badge b-ok">Ativo</span>' : '<span class="badge b-bad">Desativado</span>'}</td><td>${u.ultimoAcesso ? new Date(u.ultimoAcesso).toLocaleString('pt-BR').slice(0, 17) : 'nunca entrou'}</td><td style="white-space:nowrap"><button class="btn sm" data-ed="${h(u.login)}">${ic('edit')} Editar</button></td></tr>`).join('')}</tbody></table></div>
+      ${U.length ? '' : '<div class="empty">Por enquanto só você tem acesso. Use “Criar acesso” para liberar outra pessoa.</div>'}</div>
+      <div class="note" style="margin-top:14px">${ic('shield')} Você cria o login e uma senha provisória e passa para a pessoa. No primeiro acesso, o sistema pede para ela criar a senha dela.</div>`;
+    $('#novoU').onclick = () => formU(null);
+    $$('[data-ed]').forEach(b => b.onclick = () => formU(U.find(x => x.login === b.dataset.ed)));
+  };
+  const formU = u => {
+    const m = modal(u ? 'Editar acesso' : 'Criar acesso', `<div class="field"><label>Nome completo</label><input class="input" id="uN" value="${h(u ? titulo(u.nome) : '')}"></div>
+      <div class="grid2"><div class="field"><label>Login</label><input class="input mono" id="uL" value="${h(u ? u.login : '')}" ${u ? 'disabled' : ''} placeholder="ex.: jaiane" autocapitalize="off"></div>
+      <div class="field"><label>Perfil</label><select class="input" id="uP">${Object.entries(PERFIS).map(([k, t]) => `<option value="${k}" ${(u ? u.perfil : 'DP') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="field"><label>${u ? 'Nova senha provisória (deixe em branco para manter)' : 'Senha provisória'}</label><input class="input" id="uS" type="text" autocomplete="new-password" placeholder="mínimo 6 caracteres"></div>
+      ${u ? `<label class="chk"><input type="checkbox" id="uA" ${u.ativo ? 'checked' : ''}> Acesso ativo</label>` : ''}
+      <div class="muted" style="font-size:12px;margin-top:6px"><b>Administrador</b>: tudo, inclusive criar acessos e excluir cadastros. <b>Departamento Pessoal</b>: cadastros e pastas, sem mexer nos acessos.</div>
+      ${u ? '<div style="margin-top:14px"><button class="btn sm danger" id="uDel">' + ic('trash') + ' Excluir acesso</button></div>' : ''}`,
+      u ? 'Salvar' : 'Criar acesso', async () => {
+        const d = { login: u ? u.login : $('#uL', m).value.trim().toLowerCase(), nome: $('#uN', m).value.trim(), perfil: $('#uP', m).value, senha: $('#uS', m).value, novo: !u };
+        if (u) d.ativo = $('#uA', m).checked;
+        await carregarU('ccUsuarioSalvar', { usuario: d }); toast(u ? 'Acesso atualizado' : 'Acesso criado para ' + d.login + '. Passe o login e a senha provisória para a pessoa.'); draw();
+      });
+    if ($('#uDel', m)) $('#uDel', m).onclick = () => { m.remove(); modal('Excluir acesso', `<p>Excluir o acesso de <b>${h(titulo(u.nome))}</b> (${h(u.login)})? A pessoa não consegue mais entrar.</p>`, 'Excluir', async () => { await carregarU('ccUsuarioExcluir', { login: u.login }); toast('Acesso excluído'); draw(); }, true); };
   };
   draw();
+}
+function trocarSenha(obrigatorio) {
+  const m = modal(obrigatorio ? 'Crie a sua senha' : 'Trocar minha senha', `${obrigatorio ? '<div class="note" style="margin-bottom:12px">' + ic('shield') + ' Este é o seu primeiro acesso: troque a senha provisória por uma só sua.</div>' : ''}
+    <div class="field"><label>Senha atual${obrigatorio ? ' (a provisória)' : ''}</label><input class="input" id="sA" type="password" autocomplete="current-password"></div>
+    <div class="field"><label>Nova senha</label><input class="input" id="sN" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres"></div>
+    <div class="field"><label>Repita a nova senha</label><input class="input" id="sR" type="password" autocomplete="new-password"></div>`, 'Salvar senha', async () => {
+      const n = $('#sN', m).value; if (n !== $('#sR', m).value) throw new Error('As duas senhas novas não são iguais.');
+      await api('ccMinhaSenha', { atual: $('#sA', m).value, nova: n }); S.user.trocar = false; toast('Senha alterada');
+    });
+  if (obrigatorio) { $$('[data-x]', m).forEach(b => b.remove()); m.onclick = null; }
 }
 
 /* modal */
@@ -431,6 +459,6 @@ function modal(tit, corpo, okTxt, onOk, perigo) {
 (async () => {
   if (!S.token) return telaLogin();
   $('#app').innerHTML = '<div style="display:grid;place-items:center;height:100vh"><span class="spin" style="width:28px;height:28px;color:var(--navy)"></span></div>';
-  try { const m = await api('ccMe'); S.user = m.user; route(); } catch (e) { S.token = ''; ls.del('rhc_token'); telaLogin(/acesso/i.test(e.message) ? e.message : ''); }
+  try { const m = await api('ccMe'); S.user = m.user; route(); if (S.user.trocar) trocarSenha(true); } catch (e) { S.token = ''; ls.del('rhc_token'); telaLogin(/acesso/i.test(e.message) ? e.message : ''); }
 })();
 })();
