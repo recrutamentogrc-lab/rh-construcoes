@@ -1,1 +1,1 @@
-versao: RH Construcoes 3.2 - abre na hora (dados no aparelho, uma ida ao servidor), salvamentos em segundo plano 2026-12-09
+versao: RH Construcoes 4.0 - perfis e permissoes, portal do colaborador com convites, canal de denuncias 2026-12-09
