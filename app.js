@@ -141,7 +141,7 @@ const SECOES = {
     ['Conta para pagamento', [['banco', 'Banco'], ['agencia', 'Agência'], ['conta', 'Conta com dígito'], ['tipoConta', 'Tipo de conta', ['Corrente', 'Salário', 'Poupança']], ['pixTipo', 'Tipo da chave PIX', ['CPF', 'Celular', 'E-mail', 'Aleatória']], ['pix', 'Chave PIX']]]] },
   contrato: { t: 'Contrato', grupos: [
     ['Vínculo', [['matricula', 'Matrícula'], ['admissao', 'Data de admissão', 'date'], ['tipo', 'Tipo de contrato', ['CLT', 'CLT - experiência', 'Estágio', 'Jovem aprendiz', 'Temporário', 'Intermitente', 'PJ']], ['experiencia', 'Contrato de experiência', ['45 + 45 dias', '30 + 60 dias', '90 dias', 'Não se aplica']], ['empresa', 'Empresa (razão social)'], ['cnpj', 'CNPJ', 'cnpj']]],
-    ['Cargo e remuneração', [['cargo', 'Cargo / função'], ['setor', 'Setor'], ['cbo', 'CBO'], ['salario', 'Salário base (R$)', 'money'], ['gestor', 'Gestor imediato']]],
+    ['Cargo e remuneração', [['cargo', 'Cargo / função'], ['setor', 'Setor'], ['cbo', 'CBO'], ['salario', 'Salário base (R$)', 'money'], ['gestor', 'Gestor imediato', 'colab']]],
     ['Jornada', [['jornada', 'Jornada semanal', ['44h', '42h', '40h', '36h', '30h', '25h', '20h']], ['escala', 'Escala', ['6x1', '5x2', '12x36', 'Segunda a sexta']], ['turno', 'Turno', ['Abertura', 'Intermediário', 'Fechamento', 'Administrativo']], ['entrada', 'Entrada', 'time'], ['saida', 'Saída', 'time'], ['intervalo', 'Intervalo'], ['folga', 'Folga fixa', ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo', 'Rodízio']]]],
     ['Benefícios', [['vt', 'Vale-transporte', SIM_NAO], ['va', 'Vale-alimentação', SIM_NAO], ['planoSaude', 'Plano de saúde', SIM_NAO], ['planoOdonto', 'Plano odontológico', SIM_NAO]]],
     ['Uniforme e EPI', [['camisa', 'Tamanho da camisa', ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG']], ['calca', 'Tamanho da calça'], ['calcado', 'Número do calçado']]],
@@ -228,30 +228,32 @@ function calcFolha(c, m, man) { // prévia para conferência — INSS, IRRF, FGT
 }
 
 /* ---------- telas ---------- */
+const PERFIS = { ADMIN: 'Administrador', DP: 'Departamento Pessoal', GERENCIA: 'Gerência (só visualização)' };
+const GER = () => !!(S.user && S.user.perfil === 'GERENCIA');
 /* ---------- navegação (padrão HCM: trilho de módulos + abas no topo) ---------- */
 const MODS = [
-  { k: 'inicio', t: 'Início', r: 'Início', i: 'home' },
-  { k: 'pessoas', t: 'Pessoas', r: 'Pessoas', i: 'users', tabs: [['', 'Diretório'], ['relatorios', 'Relatórios']] },
+  { k: 'inicio', t: 'Início', r: 'Início', i: 'home', g: 1 },
+  { k: 'pessoas', t: 'Pessoas', r: 'Pessoas', i: 'users', g: 1, tabs: [['', 'Diretório', 0, 1], ['organograma', 'Organograma', 0, 1], ['relatorios', 'Relatórios']] },
   { k: 'documentos', t: 'Documentos', r: 'Documentos', i: 'folder', tabs: [['', 'Documentos dos colaboradores'], ['pendencias', 'Pendências']] },
-  { k: 'ausencias', t: 'Ausências e férias', r: 'Ausências', i: 'cal', tabs: [['', 'Calendário'], ['ferias', 'Saldos de férias'], ['lancamentos', 'Lançamentos']] },
-  { k: 'ponto', t: 'Ponto e escalas', r: 'Ponto', i: 'clock', tabs: [['', 'Escala do mês'], ['ocorrencias', 'Ocorrências de ponto'], ['horarios', 'Horários e folgas']] },
+  { k: 'ausencias', t: 'Ausências e férias', r: 'Ausências', i: 'cal', g: 1, tabs: [['', 'Calendário', 0, 1], ['ferias', 'Saldos de férias'], ['lancamentos', 'Lançamentos']] },
+  { k: 'ponto', t: 'Ponto e escalas', r: 'Ponto', i: 'clock', g: 1, tabs: [['', 'Escala do mês', 0, 1], ['ocorrencias', 'Ocorrências de ponto'], ['horarios', 'Horários e folgas']] },
   { k: 'disciplinar', t: 'Medidas disciplinares', r: 'Disciplinar', i: 'gavel', tabs: [['', 'Medidas'], ['historico', 'Histórico por colaborador']] },
   { k: 'folha', t: 'Folha de pagamento', r: 'Folha', i: 'money', tabs: [['', 'Prévia do mês'], ['fechamentos', 'Fechamentos']] },
   { k: 'config', t: 'Configurações', r: 'Ajustes', i: 'gear', tabs: [['', 'Usuários e acessos', 1], ['empresa', 'Empresa'], ['feriados', 'Feriados']] }
 ];
 const ALIAS = { painel: 'inicio', colaboradores: 'pessoas', acessos: 'config' };
 function shell(mod, sub) {
-  const M = MODS.find(m => m.k === mod), tabs = (M.tabs || []).filter(t => !t[2] || S.user.adm);
+  const M = MODS.find(m => m.k === mod), tabs = (M.tabs || []).filter(t => (!t[2] || S.user.adm) && (!GER() || t[3]));
   $('#app').innerHTML = `<div class="app">
     <aside class="rail"><a class="logo" href="#/inicio" title="RH Construções">RC</a>
-      ${MODS.map(m => `<a href="#/${m.k}" class="${m.k === mod ? 'on' : ''}" title="${m.t}">${ic(m.i)}<span>${m.r}</span></a>`).join('')}
+      ${MODS.filter(m => !GER() || m.g).map(m => `<a href="#/${m.k}" class="${m.k === mod ? 'on' : ''}" title="${m.t}">${ic(m.i)}<span>${m.r}</span></a>`).join('')}
       <div class="bot"><div id="sync" class="sync"></div><button class="avbtn" id="me" title="${h(titulo(S.user.nome))}"><div class="av">${h(ini(S.user.nome))}</div></button></div></aside>
     <div class="wrap"><header class="mhead"><h1>${M.t}</h1>${tabs.length ? `<nav class="mtabs">${tabs.map(([k, t]) => `<a href="#/${mod}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}<div class="hact" id="hact"></div></header>
     <main class="main" id="view"></main></div></div>`;
   pendUI();
   $('#me').onclick = e => { e.stopPropagation(); const old = $('.umenu'); if (old) return old.remove();
     const m = document.createElement('div'); m.className = 'umenu';
-    m.innerHTML = `<div class="uh"><div class="av">${h(ini(S.user.nome))}</div><div><b>${h(titulo(S.user.nome))}</b><span>${h(S.user.login)} · ${S.user.dono ? 'Dono' : S.user.adm ? 'Administrador' : 'Departamento Pessoal'}</span></div></div>
+    m.innerHTML = `<div class="uh"><div class="av">${h(ini(S.user.nome))}</div><div><b>${h(titulo(S.user.nome))}</b><span>${h(S.user.login)} · ${S.user.dono ? 'Dono' : PERFIS[S.user.perfil] || 'Departamento Pessoal'}</span></div></div>
       ${S.user.adm ? `<a href="#/config">${ic('key')} Usuários e acessos</a>` : ''}${S.user.dono ? '' : `<a href="#" data-s>${ic('shield')} Trocar minha senha</a>`}<a href="#" data-o>${ic('out')} Sair</a>`;
     document.body.appendChild(m); const fecha = () => { m.remove(); document.removeEventListener('click', fecha); }; setTimeout(() => document.addEventListener('click', fecha), 0);
     const s = $('[data-s]', m); if (s) s.onclick = ev => { ev.preventDefault(); trocarSenha(false); }; $('[data-o]', m).onclick = ev => { ev.preventDefault(); sair(); }; };
@@ -264,6 +266,7 @@ function route() {
   if (r === 'colaborador') { shell('pessoas', ''); window.scrollTo(0, 0); return pgPerfil(a || ''); }
   if (!MODS.some(m => m.k === r)) r = 'inicio';
   if (r === 'config' && !S.user.adm && !a) a = 'empresa';
+  if (GER()) { const M = MODS.find(m => m.k === r); if (!M.g || (a && !(M.tabs || []).some(t => t[0] === a && t[3]))) { r = 'inicio'; a = ''; } }
   shell(r, a || ''); window.scrollTo(0, 0);
   const fn = PAGINAS[r + (a ? '/' + a : '')] || PAGINAS[r]; fn(b || '');
 }
@@ -317,23 +320,23 @@ async function pgInicio() {
   const li = (c, dir, sub) => `<a class="li" href="#/colaborador/${encodeURIComponent(c.id)}" style="text-decoration:none;color:inherit"><div class="av">${h(ini(c.nome))}</div><div class="t"><b>${h(titulo(c.nome))}</b><span>${sub}</span></div>${dir}</a>`;
   const card = (i, t, sub, corpo, link) => `<div class="card"><div class="card-h">${ic(i)}<div><h3>${t}</h3>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="spacer"></span>${link ? `<a class="btn ghost sm" href="${link}">ver tudo ${ic('right')}</a>` : ''}</div>${corpo}</div>`;
   v.innerHTML = `<div class="hello"><h2>Olá, ${h(nome1)}</h2><span class="muted">R Center Casa &amp; Construção · ${A.length} colaboradores ativos</span></div>
-  <div class="kpis k6">
+  <div class="kpis ${GER() ? '' : 'k6'}">
     <a class="kpi" href="#/pessoas"><div class="ic">${ic('users')}</div><div><b>${A.length}</b><span>ativos</span></div></a>
     <a class="kpi o" href="#/ausencias"><div class="ic">${ic('cal')}</div><div><b>${fora.length}</b><span>fora hoje</span></div></a>
-    <a class="kpi w" href="#/ausencias/ferias"><div class="ic">${ic('plane')}</div><div><b>${fer.length}</b><span>férias para programar</span></div></a>
+    ${GER() ? `<a class="kpi w" href="#/ausencias"><div class="ic">${ic('plane')}</div><div><b>${prox.length}</b><span>saídas de férias em 45 dias</span></div></a><a class="kpi g" href="#/pessoas/organograma"><div class="ic">${ic('clock')}</div><div><b>${exp.length}</b><span>experiências vencendo</span></div></a>` : `<a class="kpi w" href="#/ausencias/ferias"><div class="ic">${ic('plane')}</div><div><b>${fer.length}</b><span>férias para programar</span></div></a>
     <a class="kpi" href="#/pessoas"><div class="ic">${ic('clock')}</div><div><b>${exp.length}</b><span>experiências vencendo</span></div></a>
     <a class="kpi g" href="#/ponto/ocorrencias"><div class="ic">${ic('list')}</div><div><b>${pontoAb}</b><span>ocorrências de ponto em aberto</span></div></a>
-    <a class="kpi w" href="#/documentos/pendencias"><div class="ic">${ic('alert')}</div><div><b>${inc.length}</b><span>cadastros incompletos</span></div></a>
+    <a class="kpi w" href="#/documentos/pendencias"><div class="ic">${ic('alert')}</div><div><b>${inc.length}</b><span>cadastros incompletos</span></div></a>`}
   </div>
-  ${!L.length ? `<div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Comece trazendo a equipe do Quadro</b><div class="muted">Importa as pessoas que já estão no quadro da Casa &amp; Construção (nome, cargo, setor e admissão).</div></div><button class="btn primary" id="imp" data-busy="Importando...">${ic('import')} Importar do Quadro</button></div>` : ''}
+  ${!L.length && !GER() ? `<div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Comece trazendo a equipe do Quadro</b><div class="muted">Importa as pessoas que já estão no quadro da Casa &amp; Construção (nome, cargo, setor e admissão).</div></div><button class="btn primary" id="imp" data-busy="Importando...">${ic('import')} Importar do Quadro</button></div>` : ''}
   <div class="sec-t">Próximas celebrações</div>
   <div class="celeb">${cel.length ? cel.slice(0, 14).map(x => `<a class="cc" href="#/colaborador/${encodeURIComponent(x.c.id)}"><div class="av lg2">${h(ini(x.c.nome))}</div><b>${h(titulo(x.c.nome))}</b><span>${ic(x.i)} ${x.n === 0 ? 'Hoje' : x.d.slice(8) + '/' + x.d.slice(5, 7)}</span><small>${h(x.t)}</small></a>`).join('') : '<div class="card empty" style="flex:1">Nenhuma celebração nos próximos 30 dias.</div>'}</div>
   <div class="cols">
     ${card('cal', 'Quem está fora hoje', '', fora.length ? fora.map(x => li(x.c, `<span class="badge" style="background:${x.m.c};color:#fff;border:0">${h(x.m.s)}</span>`, h(x.m.t) + (x.m.r && fimReg(x.m.r) ? ' · volta ' + br(addD(fimReg(x.m.r), 1)) : ''))).join('') : '<div class="empty">Todo mundo trabalhando hoje.</div>', '#/ausencias')}
-    ${card('plane', 'Férias', 'vencidas, a vencer em até 90 dias e as próximas saídas', (fer.length || prox.length) ? fer.slice(0, 6).map(x => li(x.c, `<span class="badge ${x.p.st === 'vencida' ? 'b-bad' : 'b-warn'}">${x.p.st === 'vencida' ? 'vencida' : 'sair até ' + br(x.p.inicioAte)}</span>`, `${x.p.saldo} dias · período ${br(x.p.ini)} a ${br(x.p.fim)}`)).join('') + prox.slice(0, 5).map(r => li(cBy(r.colab), `<span class="badge b-acc">${br(r.ini)}</span>`, `sai de férias · ${r.dias} dias`)).join('') : '<div class="empty">Nada pendente de férias.</div>', '#/ausencias/ferias')}
+    ${card('plane', 'Férias', 'vencidas, a vencer em até 90 dias e as próximas saídas', (fer.length || prox.length) ? (GER() ? [] : fer).slice(0, 6).map(x => li(x.c, `<span class="badge ${x.p.st === 'vencida' ? 'b-bad' : 'b-warn'}">${x.p.st === 'vencida' ? 'vencida' : 'sair até ' + br(x.p.inicioAte)}</span>`, `${x.p.saldo} dias · período ${br(x.p.ini)} a ${br(x.p.fim)}`)).join('') + prox.slice(0, 5).map(r => li(cBy(r.colab), `<span class="badge b-acc">${br(r.ini)}</span>`, `sai de férias · ${r.dias} dias`)).join('') : '<div class="empty">Nada pendente de férias.</div>', GER() ? '' : '#/ausencias/ferias')}
     ${card('clock', 'Contratos de experiência', 'vencendo nos próximos 20 dias', exp.length ? exp.map(x => li(x.c, `<span class="badge ${x.n < 0 ? 'b-bad' : x.n <= 5 ? 'b-warn' : ''}">${x.n < 0 ? 'venceu' : x.n === 0 ? 'hoje' : 'em ' + x.n + ' dias'}</span>`, `${x.t} · ${br(x.d)}`)).join('') : '<div class="empty">Nenhum vencimento próximo.</div>')}
   </div>
-  ${inc.length ? `<div style="margin-top:14px">${card('alert', 'Cadastros para completar', 'faltam dados obrigatórios para o eSocial e a folha', inc.slice(0, 8).map(c => li(c, `<div class="prog"><i style="width:${completo(c)}%"></i></div>`, 'falta: ' + h(faltando(c).slice(0, 4).join(', ')) + (faltando(c).length > 4 ? '…' : ''))).join(''), '#/documentos/pendencias')}</div>` : ''}`;
+  ${inc.length && !GER() ? `<div style="margin-top:14px">${card('alert', 'Cadastros para completar', 'faltam dados obrigatórios para o eSocial e a folha', inc.slice(0, 8).map(c => li(c, `<div class="prog"><i style="width:${completo(c)}%"></i></div>`, 'falta: ' + h(faltando(c).slice(0, 4).join(', ')) + (faltando(c).length > 4 ? '…' : ''))).join(''), '#/documentos/pendencias')}</div>` : ''}`;
   if ($('#imp')) $('#imp').onclick = e => importar(e.currentTarget);
 }
 async function importar(btn) { await rodar(btn, async () => { const j = await api('ccImportarQuadro'); toast(j.importados ? j.importados + ' colaborador(es) importado(s) do Quadro' : 'Todos do quadro já estavam cadastrados'); await carregar(true); route(); }); }
@@ -344,11 +347,11 @@ async function pgLista() {
   v.innerHTML = sk(5);
   let L; try { L = await tudo(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
   const setores = [...new Set(L.map(c => ct(c).setor).filter(Boolean))].sort();
-  acoes(`<button class="btn" id="imp" data-busy="Importando..." title="Traz quem está no quadro da loja e ainda não tem cadastro">${ic('import')} Importar do Quadro</button><button class="btn" id="csv">${ic('down')} Excel</button><button class="btn primary" id="novo">${ic('plus')} Novo colaborador</button>`);
+  acoes(GER() ? '' : `<button class="btn" id="imp" data-busy="Importando..." title="Traz quem está no quadro da loja e ainda não tem cadastro">${ic('import')} Importar do Quadro</button><button class="btn" id="csv">${ic('down')} Excel</button><button class="btn primary" id="novo">${ic('plus')} Novo colaborador</button>`);
   v.innerHTML = `<div class="toolbar"><input class="input search" id="q" placeholder="Buscar por nome, CPF, cargo..." value="${h(f.q)}">
       <select class="input" id="sit"><option value="ativos">Ativos</option>${SITUACOES.map(s => `<option ${f.sit === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="todos">Todos</option></select>
       <select class="input" id="set"><option value="">Todos os setores</option>${setores.map(s => `<option ${f.setor === s ? 'selected' : ''}>${h(s)}</option>`).join('')}</select><span class="badge" id="n"></span></div>
-    <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Setor</th><th>Admissão</th><th>Tempo de casa</th><th>Situação</th><th>Hoje</th><th>Cadastro</th><th>Pasta</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+    <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl ${GER() ? 'ger' : ''}"><thead><tr><th>Colaborador</th><th>Setor</th><th>Admissão</th><th>Tempo de casa</th><th>Situação</th><th>Hoje</th><th>Cadastro</th><th>Pasta</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
   $('#sit').value = f.sit;
   let R = [];
   const draw = () => {
@@ -362,9 +365,7 @@ async function pgLista() {
   $('#q').oninput = e => { f.q = e.target.value; salvaF(); draw(); };
   $('#sit').onchange = e => { f.sit = e.target.value; salvaF(); draw(); };
   $('#set').onchange = e => { f.setor = e.target.value; salvaF(); draw(); };
-  $('#novo').onclick = () => novoColab();
-  $('#imp').onclick = e => importar(e.currentTarget);
-  $('#csv').onclick = () => exportar(R);
+  if ($('#novo')) { $('#novo').onclick = () => novoColab(); $('#imp').onclick = e => importar(e.currentTarget); $('#csv').onclick = () => exportar(R); }
   draw();
 }
 function novoColab() {
@@ -395,12 +396,12 @@ async function pgPerfil(id, quieto) {
   const c = L.find(x => x.id === id); if (!c) { v.innerHTML = `<div class="card empty">Cadastro não encontrado. <a href="#/colaboradores">Voltar</a></div>`; return; }
   const aba = sessionStorage.getItem('rhc_aba_' + id) || 'resumo'; SUJO = false;
   const ad = ct(c).admissao, idd = idade((c.pessoal || {}).nasc);
-  acoes(`<a class="btn ghost" href="#/pessoas">${ic('back')} Diretório</a><button class="btn" id="ficha">${ic('print')} Ficha cadastral</button>${S.user.adm ? `<button class="btn danger" id="del" title="Excluir cadastro">${ic('trash')}</button>` : ''}`);
+  acoes(`<a class="btn ghost" href="#/pessoas">${ic('back')} Diretório</a>${GER() ? '' : `<button class="btn" id="ficha">${ic('print')} Ficha cadastral</button>`}${GER() ? '' : `<button class="btn danger" id="del" title="Excluir cadastro">${ic('trash')}</button>`}`);
   v.innerHTML = `<div class="card"><div class="ph"><div class="av lg">${h(ini(c.nome))}</div><div style="min-width:0"><h2>${h(titulo(c.nome))}</h2><div class="meta">${h(titulo(ct(c).cargo || 'Cargo não informado'))}${ct(c).setor ? ' · ' + h(titulo(ct(c).setor)) : ''} ${sitBadge(c.situacao)}</div></div>
-    <div class="facts"><div><span>Admissão</span><b>${br(ad)}</b></div><div><span>Tempo de casa</span><b>${h(tempoCasa(ad) || '—')}</b></div><div><span>Idade</span><b>${idd != null ? idd + ' anos' : '—'}</b></div><div><span>Cadastro</span><b>${completo(c)}%</b></div></div></div></div>
-  <div class="tabs">${ABAS.map(([k, t, i]) => `<a href="#" data-aba="${k}" class="${k === aba ? 'on' : ''}">${t}${k === 'pasta' ? ` <span class="badge">${c._arquivos || 0}</span>` : ''}</a>`).join('')}</div><div id="aba"></div>`;
+    <div class="facts"><div><span>Admissão</span><b>${br(ad)}</b></div><div><span>Tempo de casa</span><b>${h(tempoCasa(ad) || '—')}</b></div><div><span>Idade</span><b>${idd != null ? idd + ' anos' : '—'}</b></div>${GER() ? '' : `<div><span>Cadastro</span><b>${completo(c)}%</b></div>`}</div></div></div>
+  <div class="tabs">${ABAS.filter(x => !GER() || x[0] === 'resumo' || x[0] === 'ferias').map(([k, t, i]) => `<a href="#" data-aba="${k}" class="${k === aba ? 'on' : ''}">${t}${k === 'pasta' ? ` <span class="badge">${c._arquivos || 0}</span>` : ''}</a>`).join('')}</div><div id="aba"></div>`;
   $$('.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); if (SUJO && !confirm('Há alterações não salvas nesta aba. Sair sem salvar?')) return; SUJO = false; sessionStorage.setItem('rhc_aba_' + id, a.dataset.aba); $$('.tabs a').forEach(x => x.classList.toggle('on', x === a)); abrirAba(c, a.dataset.aba); });
-  $('#ficha').onclick = () => fichaPDF(c);
+  if ($('#ficha')) $('#ficha').onclick = () => fichaPDF(c);
   if ($('#del')) $('#del').onclick = () => modal('Excluir cadastro', `<p>Excluir o cadastro de <b>${h(titulo(c.nome))}</b> e <b>todos os arquivos da pasta</b>? Isso não pode ser desfeito.</p><p class="muted">Para quem saiu da empresa, prefira mudar a situação para “Desligado” na aba Contrato: o histórico fica guardado.</p>`, 'Excluir definitivamente', async () => { await api('ccExcluir', { id: c.id }); S.colabs = null; toast('Cadastro excluído'); location.hash = '#/colaboradores'; }, true);
   abrirAba(c, aba);
 }
@@ -414,6 +415,10 @@ function abrirAba(c, aba) {
   abaForm(c, aba, el);
 }
 function abaResumo(c, el) {
+  if (GER()) { const k = ct(c), e = experiencia(c), it = (t, v) => `<div><span>${t}</span><b>${v || '—'}</b></div>`, F = regsDe(c.id).filter(r => !r.historico && fimReg(r) >= hoje()).sort((a, b) => iniReg(a).localeCompare(iniReg(b)));
+    el.innerHTML = `<div class="cols" style="grid-template-columns:2fr 1fr"><div class="card"><div class="card-h"><h3>Na equipe</h3></div><div class="view">${it('Cargo', h(titulo(k.cargo)))}${it('Setor', h(titulo(k.setor)))}${it('Gestor imediato', h(titulo(k.gestor)))}${it('Turno', h(k.turno))}${it('Horário', h(horarioTxt(c)))}${it('Folga fixa', h(k.folga))}${it('Escala', h([k.escala, k.jornada].filter(Boolean).join(' · ')))}${it('Celular', h((c.contato || {}).celular))}${it('Aniversário', (c.pessoal || {}).nasc ? c.pessoal.nasc.slice(8) + '/' + c.pessoal.nasc.slice(5, 7) : '')}</div></div>
+      <div style="display:grid;gap:14px;align-content:start"><div class="card"><div class="card-h">${ic('cal')}<h3>Ausências e férias</h3></div>${F.length ? F.map(r => `<div class="li"><div class="t"><b>${h(r.tipo === 'ferias' ? 'Férias' : r.sub)}</b><span>${br(iniReg(r))} a ${br(fimReg(r))}</span></div></div>`).join('') : '<div class="muted">Nada previsto.</div>'}</div>
+      <div class="card"><div class="card-h">${ic('clock')}<h3>Experiência</h3></div>${e ? `<div class="li"><div class="t"><b>1º período</b><span>${br(e.v1)}</span></div>${expBadge(e.v1)}</div><div class="li"><div class="t"><b>Efetivação</b><span>${br(e.v2)}</span></div>${expBadge(e.v2)}</div>` : '<div class="muted">Não se aplica.</div>'}</div></div></div>`; return; }
   const e = experiencia(c), d = c.docs || {}, p = c.pessoal || {}, k = c.contato || {}, falta = faltando(c);
   const it = (t, v) => `<div><span>${t}</span><b>${v || '—'}</b></div>`;
   el.innerHTML = `<div class="cols" style="grid-template-columns:2fr 1fr">
@@ -431,6 +436,7 @@ function abaResumo(c, el) {
 const expBadge = d => { const n = diasAte(d); return n == null ? '' : `<span class="badge ${n < 0 ? 'b-ok' : n <= 5 ? 'b-warn' : 'b-info'}">${n < 0 ? 'cumprido' : n === 0 ? 'vence hoje' : 'em ' + n + ' dias'}</span>`; };
 function campoHTML(sec, [k, label, tipo], val) {
   const id = 'f_' + k, v = val == null ? '' : val;
+  if (tipo === 'colab') tipo = ativos(S.colabs || []).map(c => c.nome).sort().concat(v && !(S.colabs || []).some(c => c.nome === v) ? [v] : []);
   if (Array.isArray(tipo)) return `<div class="field"><label for="${id}">${label}</label><select class="input" id="${id}" data-k="${k}"><option value=""></option>${tipo.map(o => `<option ${String(v) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
   const t = tipo === 'date' ? 'date' : tipo === 'time' ? 'time' : tipo === 'email' ? 'email' : 'text', im = ['cpf', 'tel', 'cep', 'cnpj', 'money'].includes(tipo) ? 'inputmode="numeric"' : '';
   return `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" type="${t}" data-k="${k}" data-m="${tipo || ''}" ${im} value="${h(v)}"></div>`;
@@ -579,7 +585,7 @@ async function pgAcessos() {
       <div class="field"><label>Perfil</label><select class="input" id="uP">${Object.entries(PERFIS).map(([k, t]) => `<option value="${k}" ${(u ? u.perfil : 'DP') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="field"><label>${u ? 'Nova senha provisória (deixe em branco para manter)' : 'Senha provisória'}</label><input class="input" id="uS" type="text" autocomplete="new-password" placeholder="mínimo 6 caracteres"></div>
       ${u ? `<label class="chk"><input type="checkbox" id="uA" ${u.ativo ? 'checked' : ''}> Acesso ativo</label>` : ''}
-      <div class="muted" style="font-size:12px;margin-top:6px"><b>Administrador</b>: tudo, inclusive criar acessos e excluir cadastros. <b>Departamento Pessoal</b>: cadastros e pastas, sem mexer nos acessos.</div>
+      <div class="muted" style="font-size:12px;margin-top:6px"><b>Administrador</b>: tudo, inclusive criar acessos e excluir cadastros. <b>Departamento Pessoal</b>: tudo, menos criar acessos. <b>Gerência</b>: só visualiza a equipe (diretório, organograma, calendário de ausências e escala), sem dados pessoais, salários e documentos.</div>
       ${u ? '<div style="margin-top:14px"><button class="btn sm danger" id="uDel">' + ic('trash') + ' Excluir acesso</button></div>' : ''}`,
       u ? 'Salvar' : 'Criar acesso', async () => {
         const d = { login: u ? u.login : $('#uL', m).value.trim().toLowerCase(), nome: $('#uN', m).value.trim(), perfil: $('#uP', m).value, senha: $('#uS', m).value, novo: !u };
@@ -599,6 +605,39 @@ function trocarSenha(obrigatorio) {
       await api('ccMinhaSenha', { atual: $('#sA', m).value, nova: n }); S.user.trocar = false; toast('Senha alterada');
     });
   if (obrigatorio) { $$('[data-x]', m).forEach(b => b.remove()); m.onclick = null; }
+}
+
+/* =========================== PESSOAS · organograma =========================== */
+async function pgOrganograma() {
+  const v = $('#view'); v.innerHTML = sk(3);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const A = ativos(S.colabs), byNome = {}; A.forEach(c => { byNome[norm(c.nome)] = c; });
+  const chefe = c => { const x = byNome[norm(ct(c).gestor)]; return x && x.id !== c.id ? x : null; };
+  const filhos = {}, raizes = [];
+  A.forEach(c => { let p = chefe(c), k = p, n = 0; while (k && n++ < 60) { if (k.id === c.id) { p = null; break; } k = chefe(k); } if (p) (filhos[p.id] = filhos[p.id] || []).push(c); else raizes.push(c); });
+  const total = id => (filhos[id] || []).reduce((s, f) => s + 1 + total(f.id), 0);
+  const card = c => { const m = foraHoje(c), n = total(c.id); return `<a class="ocard" href="#/colaborador/${encodeURIComponent(c.id)}"><div class="av">${h(ini(c.nome))}</div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span>${n ? `<em>${n} pessoa${n > 1 ? 's' : ''} na equipe</em>` : ''}${m ? `<i class="badge" style="background:${m.c};color:#fff;border:0;margin-top:4px">${h(m.t)}</i>` : ''}</a>`; };
+  const mini = c => { const m = foraHoje(c); return `<a class="mini" href="#/colaborador/${encodeURIComponent(c.id)}"><div class="av">${h(ini(c.nome))}</div><div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}${m ? ' · <em style="color:' + m.c + ';font-style:normal;font-weight:700">' + h(m.t) + '</em>' : ''}</span></div></a>`; };
+  const ramos = F => { const com = F.filter(f => (filhos[f.id] || []).length), sem = F.filter(f => !(filhos[f.id] || []).length).sort((a, b) => a.nome.localeCompare(b.nome)); let out = com.map(no).join('');
+    if (sem.length > 3) { const g = {}; sem.forEach(c => { const s = ct(c).setor || 'Sem setor'; (g[s] = g[s] || []).push(c); }); out += `<li><div class="team">${Object.keys(g).sort().map(s => `<div class="tg"><h5>${h(titulo(s))} · ${g[s].length}</h5>${g[s].map(mini).join('')}</div>`).join('')}</div></li>`; }
+    else out += sem.map(no).join('');
+    return out ? `<ul>${out}</ul>` : ''; };
+  const no = c => `<li>${card(c)}${ramos(filhos[c.id] || [])}</li>`;
+  const semGestor = A.filter(c => !chefe(c) && !(filhos[c.id] || []).length).length;
+  acoes(`<div class="mesnav"><button class="btn ghost sm" data-z="-1">−</button><b style="min-width:60px" id="zl">100%</b><button class="btn ghost sm" data-z="1">+</button></div>${GER() ? '' : `<button class="btn primary" id="dg">${ic('users')} Definir gestores</button>`}`);
+  v.innerHTML = `${semGestor > 1 && !GER() ? `<div class="note" style="margin-bottom:12px">${ic('users')} ${semGestor} pessoa(s) ainda sem gestor imediato. Use “Definir gestores” para montar a hierarquia (ex.: todos da loja respondem ao gerente).</div>` : ''}
+    <div class="orgw"><div id="orgz"><ul class="org"><li><div class="ocard emp"><div class="av" style="background:var(--acc)">RC</div><b>R Center Casa &amp; Construção</b><span>${A.length} colaboradores ativos</span></div>${ramos(raizes)}</li></ul></div></div>`;
+  let z = 1; $$('[data-z]').forEach(b => b.onclick = () => { z = Math.min(1.4, Math.max(0.4, z + 0.15 * +b.dataset.z)); $('#orgz').style.zoom = z; $('#zl').textContent = Math.round(z * 100) + '%'; });
+  const w = $('.orgw'); setTimeout(() => { w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, 30);
+  if ($('#dg')) $('#dg').onclick = () => {
+    const L = A.slice().sort((a, b) => a.nome.localeCompare(b.nome));
+    const m = modal('Definir gestores', `<div class="muted" style="font-size:12.5px;margin-bottom:10px">Escolha o gestor imediato de cada pessoa. Dica: use “aplicar a todos” para colocar o gerente como gestor de quem ainda está sem.</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px"><select class="input" id="gT"><option value="">Gestor para quem está sem…</option>${L.map(c => `<option>${h(c.nome)}</option>`).join('')}</select><button class="btn" id="gA">Aplicar a todos</button></div>
+      <div style="max-height:52vh;overflow:auto">${L.map(c => `<div class="li"><div class="t"><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span></div><select class="input" data-g="${h(c.id)}" style="max-width:230px"><option value="">— sem gestor —</option>${L.filter(x => x.id !== c.id).map(x => `<option ${norm(ct(c).gestor) === norm(x.nome) ? 'selected' : ''}>${h(x.nome)}</option>`).join('')}</select></div>`).join('')}</div>`, 'Salvar', async () => {
+        let n = 0; $$('[data-g]', m).forEach(s => { const c = cBy(s.dataset.g); if (norm(ct(c).gestor) === norm(s.value)) return; const novo = JSON.parse(JSON.stringify(c)); novo.contrato = novo.contrato || {}; novo.contrato.gestor = s.value; salvarColabBg(novo); n++; });
+        toast(n ? n + ' gestor(es) atualizado(s)' : 'Nada mudou'); pgOrganograma(); });
+    $('#gA', m).onclick = () => { const g = $('#gT', m).value; if (!g) return; $$('[data-g]', m).forEach(s => { if (!s.value && norm(cBy(s.dataset.g).nome) !== norm(g)) s.value = g; }); };
+  };
 }
 
 /* =========================== PESSOAS · relatórios =========================== */
@@ -681,10 +720,10 @@ async function pgCalendario() {
   const v = $('#view'); v.innerHTML = sk(4);
   try { await tudo(); } catch (e) { return erroV(e); }
   const nav = mesNav(pgCalendario);
-  acoes(nav.html + `<button class="btn" id="nF">${ic('plane')} Programar férias</button><button class="btn primary" id="nA">${ic('plus')} Registrar ausência</button>`); nav.ligar($('#hact'));
-  $('#nF').onclick = () => formFerias(null, {}); $('#nA').onclick = () => formAus(null, {});
+  acoes(nav.html + (GER() ? '' : `<button class="btn" id="nF">${ic('plane')} Programar férias</button><button class="btn primary" id="nA">${ic('plus')} Registrar ausência</button>`)); nav.ligar($('#hact'));
+  if ($('#nF')) { $('#nF').onclick = () => formFerias(null, {}); $('#nA').onclick = () => formAus(null, {}); }
   const fixa = (c, d) => folgaIdx(c) === dow(d);
-  v.innerHTML = gradeHTML(ativos(S.colabs), S.mes, (c, d) => { const x = marcaDia(c, d); if (x) return Object.assign({ conta: true }, x); if (feriado(d)) return { s: 'FR', c: '#fde68a', fg: '#7c5a00', t: feriado(d) }; if (fixa(c, d)) return { s: '·', c: 'transparent', fg: '#94a3b8', t: 'Folga fixa' }; return null; }, { click: true, tot: true, sub: c => (foraHoje(c) || {}).t || titulo(ct(c).cargo || '') }) + legenda(LEG_AUS.concat([['FR', '#fde68a', 'Feriado'], ['·', '#e2e8f0', 'Folga fixa']])) + '<div class="muted" style="font-size:12px;margin-top:6px">Toque num dia vazio para registrar uma ausência; toque numa marcação para abrir o lançamento. Total = dias fora no mês.</div>';
+  v.innerHTML = gradeHTML(ativos(S.colabs), S.mes, (c, d) => { const x = marcaDia(c, d); if (x) return Object.assign({ conta: true }, x); if (feriado(d)) return { s: 'FR', c: '#fde68a', fg: '#7c5a00', t: feriado(d) }; if (fixa(c, d)) return { s: '·', c: 'transparent', fg: '#94a3b8', t: 'Folga fixa' }; return null; }, { click: !GER(), tot: true, sub: c => (foraHoje(c) || {}).t || titulo(ct(c).cargo || '') }) + legenda(LEG_AUS.concat([['FR', '#fde68a', 'Feriado'], ['·', '#e2e8f0', 'Folga fixa']])) + '<div class="muted" style="font-size:12px;margin-top:6px">Toque num dia vazio para registrar uma ausência; toque numa marcação para abrir o lançamento. Total = dias fora no mês.</div>';
   $$('.gr td.ck').forEach(td => td.onclick = () => { const x = marcaDia(cBy(td.dataset.c), td.dataset.d); if (x && x.r) return abrirReg(x.r); formAus(null, { colab: td.dataset.c, ini: td.dataset.d }); });
 }
 function abrirReg(r) { if (r.tipo === 'ferias') return formFerias(r); if (r.tipo === 'ausencia') return formAus(r); if (r.tipo === 'medida') return formMedida(r); if (r.tipo === 'ponto') return formPonto(r); }
@@ -795,7 +834,7 @@ async function pgEscala() {
   let E; try { await tudo(); E = (await docGet('esc_' + S.mes.replace('-', '_'))) || {}; } catch (e) { return erroV(e); }
   const fechado = (S.cfg || {}).domingoFechado !== false, nav = mesNav(pgEscala);
   let mud = false;
-  acoes(nav.html + `<button class="btn" id="pr">${ic('print')} Imprimir</button><button class="btn primary" id="sv" data-busy="Salvando..." disabled>${ic('check')} Salvar escala</button>`); nav.ligar($('#hact'));
+  acoes(nav.html + `<button class="btn" id="pr">${ic('print')} Imprimir</button>${GER() ? '' : `<button class="btn primary" id="sv" data-busy="Salvando..." disabled>${ic('check')} Salvar escala</button>`}`); nav.ligar($('#hact'));
   const L = ativos(S.colabs);
   const cel = (c, d) => {
     const x = marcaDia(c, d); if (x) return Object.assign({}, x);
@@ -809,15 +848,15 @@ async function pgEscala() {
   };
   const rodape = D => `<tr class="totr"><td class="nm"><b>Trabalhando no dia</b></td>${D.map(d => `<td><b>${L.filter(c => (cel(c, d) || {}).conta).length || ''}</b></td>`).join('')}<td></td></tr>`;
   const draw = () => {
-    v.innerHTML = `${!L.some(c => ct(c).folga || ct(c).turno) ? `<div class="note" style="margin-bottom:12px">${ic('clock')} Cadastre o horário, o turno e a folga fixa de cada um em <a href="#/ponto/horarios">Horários e folgas</a>: a escala do mês é montada sozinha a partir deles.</div>` : ''}
-    ${gradeHTML(L, S.mes, cel, { click: true, tot: true, sub: c => [ct(c).turno, horarioTxt(c)].filter(Boolean).join(' · ') || titulo(ct(c).cargo || ''), rodape })}
+    v.innerHTML = `${!GER() && !L.some(c => ct(c).folga || ct(c).turno) ? `<div class="note" style="margin-bottom:12px">${ic('clock')} Cadastre o horário, o turno e a folga fixa de cada um em <a href="#/ponto/horarios">Horários e folgas</a>: a escala do mês é montada sozinha a partir deles.</div>` : ''}
+    ${gradeHTML(L, S.mes, cel, { click: !GER(), tot: true, sub: c => [ct(c).turno, horarioTxt(c)].filter(Boolean).join(' · ') || titulo(ct(c).cargo || ''), rodape })}
     ${legenda([['AB', '#eef2ff', 'Abertura'], ['INT', '#eef2ff', 'Intermediário'], ['FEC', '#eef2ff', 'Fechamento'], ['ADM', '#eef2ff', 'Administrativo'], ['F', '#cbd5e1', 'Folga fixa'], ['F', '#94a3b8', 'Folga alterada'], ['FR', '#fde68a', 'Feriado']].concat(LEG_AUS.slice(0, 4)))}
     <div class="muted" style="font-size:12px;margin-top:6px">Toque num dia para trocar: folga → trabalho → volta ao padrão. ${fechado ? 'Domingo: loja fechada.' : ''} Férias e ausências lançadas aparecem sozinhas.</div>`;
     $$('.gr td.ck').forEach(td => td.onclick = () => { const c = cBy(td.dataset.c), d = td.dataset.d; if (marcaDia(c, d)) return abrirReg(marcaDia(c, d).r);
       const o = (E[c.id] = E[c.id] || {}), k = d.slice(8); if (o[k]) delete o[k]; else o[k] = (cel(c, d) || {}).conta ? 'F' : 'T';
       mud = true; SUJO = true; $('#sv').disabled = false; const y = $('.gr').scrollLeft; draw(); $('.gr').scrollLeft = y; });
   };
-  $('#sv').onclick = e => rodar(e.currentTarget, async () => { await docPut('esc_' + S.mes.replace('-', '_'), E); mud = false; SUJO = false; e.currentTarget.disabled = true; toast('Escala salva'); });
+  if ($('#sv')) $('#sv').onclick = e => rodar(e.currentTarget, async () => { await docPut('esc_' + S.mes.replace('-', '_'), E); mud = false; SUJO = false; e.currentTarget.disabled = true; toast('Escala salva'); });
   $('#pr').onclick = () => imprimir('Escala de ' + mesNome(S.mes), `<style>.gr table{font-size:9px}.gr th,.gr td{min-width:20px!important;height:22px}.cel{margin:1px!important;height:18px!important;line-height:18px!important;font-size:8.5px!important}.nm{min-width:150px!important}.nm span{display:block;font-size:8px;color:#5d6b86}.sec td{background:#eef2f7;font-weight:700;text-align:left;padding:3px 6px}</style>${gradeHTML(L, S.mes, cel, { tot: true, sub: c => [ct(c).turno, horarioTxt(c)].filter(Boolean).join(' · '), rodape })}`, true);
   draw();
 }
@@ -948,8 +987,8 @@ async function pgFechamentos() {
 async function pgEmpresa() {
   const v = $('#view'); v.innerHTML = sk(2);
   try { await carregarCfg(); } catch (e) { return erroV(e); }
-  const E = S.cfg.empresa || {}, ro = !S.user.adm;
-  acoes(ro ? '<span class="muted">Só o administrador altera</span>' : `<button class="btn primary" id="sv" data-busy="Salvando...">${ic('check')} Salvar</button>`);
+  const E = S.cfg.empresa || {}, ro = GER();
+  acoes(ro ? '<span class="muted">Só visualização</span>' : `<button class="btn primary" id="sv" data-busy="Salvando...">${ic('check')} Salvar</button>`);
   const fld = (k, l, ph) => `<div class="field"><label>${l}</label><input class="input" data-k="${k}" value="${h(E[k])}" placeholder="${ph || ''}" ${ro ? 'disabled' : ''}></div>`;
   v.innerHTML = `<div class="card fsec"><h4>Dados da empresa (saem nos documentos: aviso de férias, advertência, suspensão)</h4><div class="grid2">${fld('razao', 'Razão social')}${fld('fantasia', 'Nome fantasia', 'R Center Casa & Construção')}</div><div class="grid3">${fld('cnpj', 'CNPJ')}${fld('cidade', 'Cidade/UF', 'Fortaleza/CE')}${fld('responsavel', 'Responsável que assina pela empresa')}</div>${fld('endereco', 'Endereço')}</div>
   <div class="card fsec"><h4>Funcionamento</h4><label class="chk"><input type="checkbox" id="dom" ${S.cfg.domingoFechado !== false ? 'checked' : ''} ${ro ? 'disabled' : ''}> Loja fechada aos domingos (a escala não marca trabalho no domingo)</label></div>`;
@@ -958,7 +997,7 @@ async function pgEmpresa() {
 async function pgFeriados() {
   const v = $('#view'); v.innerHTML = sk(2);
   try { await carregarCfg(); } catch (e) { return erroV(e); }
-  const F = JSON.parse(JSON.stringify(S.cfg.feriados || [])), ro = !S.user.adm, y = +hoje().slice(0, 4);
+  const F = JSON.parse(JSON.stringify(S.cfg.feriados || [])), ro = GER(), y = +hoje().slice(0, 4);
   acoes(ro ? '' : `<button class="btn primary" id="sv" data-busy="Salvando...">${ic('check')} Salvar feriados</button>`);
   const draw = () => {
     const nac = Object.entries(feriados(y)).filter(([d, n]) => !F.some(x => (x.anual ? y + x.data.slice(4) : x.data) === d)).sort();
@@ -975,10 +1014,10 @@ async function pgFeriados() {
 /* =========================== PERFIL · abas novas =========================== */
 function abaFerias(c, el) {
   const P = periodos(c).slice().reverse(), FE = regsDe(c.id, 'ferias').sort((a, b) => b.ini.localeCompare(a.ini));
-  el.innerHTML = `<div class="card"><div class="card-h">${ic('plane')}<div><h3>Períodos aquisitivos</h3><div class="sub">direito conforme as faltas injustificadas (art. 130 da CLT)</div></div><span class="spacer"></span><button class="btn primary" id="pf">${ic('plus')} Programar férias</button></div>
+  el.innerHTML = `<div class="card"><div class="card-h">${ic('plane')}<div><h3>Períodos aquisitivos</h3><div class="sub">direito conforme as faltas injustificadas (art. 130 da CLT)</div></div><span class="spacer"></span>${GER() ? '' : `<button class="btn primary" id="pf">${ic('plus')} Programar férias</button>`}</div>
     ${P.length ? `<div class="tblw"><table class="tbl"><thead><tr><th>Período</th><th>Faltas</th><th>Direito</th><th>Gozado/vendido</th><th>Saldo</th><th>Limite p/ sair</th><th>Situação</th></tr></thead><tbody>${P.map(p => `<tr><td>${br(p.ini)} a ${br(p.fim)}</td><td>${p.faltas}</td><td>${p.st === 'aquisicao' ? `${p.meses}/12 avos (${p.prop})` : p.direito}</td><td>${p.gozo}</td><td><b>${p.st === 'aquisicao' ? '—' : p.saldo}</b></td><td>${p.st === 'aquisicao' ? br(p.limite) : br(p.inicioAte)}</td><td><span class="badge ${ST_PER[p.st][1]}">${ST_PER[p.st][0]}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Informe a data de admissão na aba Contrato.</div>'}</div>
-    <div class="card" style="margin-top:14px"><div class="card-h">${ic('cal')}<h3>Férias lançadas</h3></div>${FE.length ? FE.map(r => `<div class="li"><div class="t"><b>${r.historico ? 'Gozadas (histórico)' : br(r.ini) + ' a ' + br(fimReg(r))} · ${r.dias} dias${r.abono ? ' + ' + r.abono + ' de abono' : ''}</b><span>período ${br(r.periodo)}${r.historico ? ' · histórico (antes do sistema)' : ' · retorno ' + br(addD(fimReg(r), 1))}${r.adiant13 ? ' · com 1ª parcela do 13º' : ''}</span></div>${r.historico ? '' : `<button class="btn sm" data-av="${h(r.id)}">${ic('print')} Aviso</button>`}<button class="btn sm ghost" data-ed="${h(r.id)}">${ic('edit')}</button></div>`).join('') : '<div class="empty">Nenhuma férias lançada.</div>'}</div>`;
-  $('#pf', el).onclick = () => formFerias(null, { colab: c.id });
+    <div class="card" style="margin-top:14px"><div class="card-h">${ic('cal')}<h3>Férias lançadas</h3></div>${FE.length ? FE.map(r => `<div class="li"><div class="t"><b>${r.historico ? 'Gozadas (histórico)' : br(r.ini) + ' a ' + br(fimReg(r))} · ${r.dias} dias${r.abono ? ' + ' + r.abono + ' de abono' : ''}</b><span>período ${br(r.periodo)}${r.historico ? ' · histórico (antes do sistema)' : ' · retorno ' + br(addD(fimReg(r), 1))}${r.adiant13 ? ' · com 1ª parcela do 13º' : ''}</span></div>${r.historico ? '' : `<button class="btn sm" data-av="${h(r.id)}">${ic('print')} Aviso</button>`}${GER() ? '' : `<button class="btn sm ghost" data-ed="${h(r.id)}">${ic('edit')}</button>`}</div>`).join('') : '<div class="empty">Nenhuma férias lançada.</div>'}</div>`;
+  if ($('#pf', el)) $('#pf', el).onclick = () => formFerias(null, { colab: c.id });
   $$('[data-av]', el).forEach(b => b.onclick = () => avisoFerias(S.regs.find(x => x.id === b.dataset.av)));
   $$('[data-ed]', el).forEach(b => b.onclick = () => formFerias(S.regs.find(x => x.id === b.dataset.ed)));
 }
@@ -1022,7 +1061,7 @@ function docMedida(r) {
   <div class="ass"><div>${h(E.razao || E.fantasia || 'Empregador')}${E.responsavel ? '<br>' + h(E.responsavel) : ''}</div><div>Ciente: ${h(titulo(c.nome))}<br>Data: ____/____/______</div><div>Testemunha 1${r.test1 ? ': ' + h(r.test1) : ''}</div><div>Testemunha 2${r.test2 ? ': ' + h(r.test2) : ''}</div></div>`);
 }
 
-const PAGINAS = { inicio: pgInicio, pessoas: pgLista, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
+const PAGINAS = { inicio: pgInicio, pessoas: pgLista, 'pessoas/organograma': pgOrganograma, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
 
 /* modal */
 function modal(tit, corpo, okTxt, onOk, perigo) {

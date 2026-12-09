@@ -1,1 +1,1 @@
-versao: RH Construcoes 2.0 - modulos de DP (ausencias e ferias, ponto e escalas, medidas, folha) e menu no padrao HCM 2026-12-09
+versao: RH Construcoes 2.1 - perfil Gerencia (so visualizacao), DP com acesso total menos acessos, organograma 2026-12-09
