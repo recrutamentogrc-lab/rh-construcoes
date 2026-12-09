@@ -1,5 +1,6 @@
-/* RH Construções — Departamento Pessoal da R Center Casa & Construção
-   Usa o mesmo login do Quadro (rh.rcentersupermercado.com.br) e o mesmo servidor (Apps Script). */
+/* RH Construções 2.0 — Departamento Pessoal da R Center Casa & Construção
+   Módulos no padrão de um HCM: Pessoas, Documentos, Ausências e férias, Ponto e escalas, Medidas disciplinares, Folha.
+   Servidor: o mesmo Apps Script do Quadro (ações cc*). */
 (() => {
 'use strict';
 const CFG = window.RHC_CONFIG || {};
@@ -7,7 +8,7 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
-const S = { token: ls.get('rhc_token') || '', user: null, colabs: null, em: 0, arqs: {} };
+const S = { token: ls.get('rhc_token') || '', user: null, colabs: null, em: 0, arqs: {}, regs: null, emR: 0, cfg: null, mes: new Date().toLocaleDateString('sv-SE').slice(0, 7) };
 
 /* ---------- ícones ---------- */
 const IC = {
@@ -19,7 +20,10 @@ const IC = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', back: '<path d="M15 18 9 12l6-6"/>',
   cake: '<path d="M4 21v-8h16v8M4 17h16M12 13V9M12 6.5v.01M8 13v-2M16 13v-2"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5L20 7"/>', print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
   file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>', refresh: '<path d="M20 11A8 8 0 1 0 18 17"/><path d="M20 4v7h-7"/>', import: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>', shield: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>',
-  bad: '<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8M16 8l-8 8"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>'
+  bad: '<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8M16 8l-8 8"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  gavel: '<path d="m14 6 4 4M9.5 10.5l4-4 4 4-4 4zM11.5 12.5 4 20M3 21h8"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  plane: '<path d="M2 16l20-6-20-6 3 6zM5 10h7"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
 };
 const ic = (n, c) => `<svg class="i ${c || ''}" viewBox="0 0 24 24">${IC[n] || ''}</svg>`;
 
@@ -43,6 +47,30 @@ const masks = {
   cep: v => v.replace(/\D/g, '').slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2'),
   cnpj: v => v.replace(/\D/g, '').slice(0, 14).replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d)/, '$1-$2')
 };
+const iso = d => d.toLocaleDateString('sv-SE');
+const nDias = (a, b) => { const x = pD(a), y = pD(b); return x && y ? Math.round((y - x) / 864e5) + 1 : 0; };
+const addY = (s, n) => { const d = pD(s); if (!d) return ''; d.setFullYear(d.getFullYear() + n); return iso(d); };
+const sobrepoe = (a1, b1, a2, b2) => { const a = a1 > a2 ? a1 : a2, b = b1 < b2 ? b1 : b2; return a <= b ? nDias(a, b) : 0; };
+const mesDias = m => { const [y, mm] = m.split('-').map(Number), n = new Date(y, mm, 0).getDate(); return Array.from({ length: n }, (_, i) => m + '-' + String(i + 1).padStart(2, '0')); };
+const mesNome = m => { const [y, mm] = m.split('-'); return cap(MESES[+mm - 1]) + ' de ' + y; };
+const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const mesMais = (m, n) => { const [y, mm] = m.split('-').map(Number); return iso(new Date(y, mm - 1 + n, 1)).slice(0, 7); };
+const dow = s => pD(s).getDay();
+const DIAS_SEM = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'], DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const minHM = m => { m = Math.round(Math.abs(+m || 0)); return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); };
+const hm2min = s => { const x = String(s || '').trim().match(/^(\d{1,3})(?::|h)?(\d{2})?$/); return x ? +x[1] * (x[2] != null ? 60 : 1) + +(x[2] || 0) : 0; };
+const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const R$ = n => (+n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function pascoa(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), k = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), j = c % 4, l = (32 + 2 * e + 2 * i - k - j) % 7, m = Math.floor((a + 11 * k + 22 * l) / 451); return new Date(y, Math.floor((k + l - 7 * m + 114) / 31) - 1, ((k + l - 7 * m + 114) % 31) + 1); }
+const FER_CACHE = {};
+function feriados(y) { // nacionais + os cadastrados em Configurações → Feriados
+  y = +y; const f = {};
+  [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Dia da Consciência Negra'], ['12-25', 'Natal']].forEach(([d, n]) => { f[y + '-' + d] = n; });
+  const p = pascoa(y); p.setDate(p.getDate() - 2); f[iso(p)] = 'Sexta-feira Santa';
+  ((S.cfg || {}).feriados || []).forEach(x => { if (!x.data) return; if (x.anual) f[y + x.data.slice(4)] = x.nome; else if (+x.data.slice(0, 4) === y) f[x.data] = x.nome; });
+  return f;
+}
+const feriado = s => (FER_CACHE[s.slice(0, 4)] || (FER_CACHE[s.slice(0, 4)] = feriados(s.slice(0, 4))))[s] || '';
 const cpfOk = c => { c = String(c || '').replace(/\D/g, ''); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false; for (let t = 9; t < 11; t++) { let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i); if (((10 * s) % 11) % 10 !== +c[t]) return false; } return true; };
 
 /* ---------- servidor ---------- */
@@ -63,9 +91,36 @@ async function api(action, payload = {}) {
 }
 async function rodar(btn, fn) { const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + (btn.dataset.busy || 'Aguarde...'); } try { return await fn(); } catch (e) { toast(e.message || String(e), true); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } } }
 async function carregar(forcar) {
-  if (S.colabs && !forcar && Date.now() - S.em < 60000) return S.colabs;
+  if (S.colabs && ((!forcar && Date.now() - S.em < 120000) || PEND)) return S.colabs;
   const j = await api('ccListar'); S.colabs = j.colabs || []; S.em = Date.now(); return S.colabs;
 }
+async function carregarRegs(forcar) {
+  if (S.regs && !forcar && Date.now() - S.emR < 60000) return S.regs;
+  const j = await api('ccRegs'); S.regs = j.regs || []; S.emR = Date.now(); return S.regs;
+}
+async function carregarCfg() { if (!S.cfg) { const j = await api('ccDoc', { chave: 'config' }); S.cfg = (j.doc && j.doc.dados) || {}; Object.keys(FER_CACHE).forEach(k => delete FER_CACHE[k]); } return S.cfg; }
+async function tudo(forcar) { await Promise.all([carregar(forcar), carregarRegs(forcar), carregarCfg()]); return S.colabs; }
+const regsDe = (id, tipo) => (S.regs || []).filter(r => r.colab === id && (!tipo || r.tipo === tipo));
+const cBy = id => (S.colabs || []).find(c => c.id === id) || { nome: '(cadastro excluído)', id };
+async function salvarReg(r) { const j = await api('ccRegSalvar', { reg: r }); const i = S.regs.findIndex(x => x.id === j.reg.id); if (i >= 0) S.regs[i] = j.reg; else S.regs.push(j.reg); return j.reg; }
+async function excluirReg(id) { await api('ccRegExcluir', { id }); S.regs = S.regs.filter(x => x.id !== id); }
+/* salvar instantâneo: atualiza a tela na hora e envia ao servidor em segundo plano (fila por cadastro, a última versão vence) */
+const FILA = {}; let PEND = 0;
+function pendUI() { const el = $('#sync'); if (el) { el.className = 'sync ' + (PEND ? 'on' : ''); el.innerHTML = PEND ? '<span class="spin"></span> salvando…' : ic('check') + ' salvo'; } }
+function salvarColabBg(novo) {
+  const i = (S.colabs || []).findIndex(x => x.id === novo.id); if (i >= 0) S.colabs[i] = Object.assign(S.colabs[i], novo);
+  const f = FILA[novo.id] || (FILA[novo.id] = { prox: null, rodando: false }); f.prox = JSON.parse(JSON.stringify(novo));
+  if (f.rodando) return; f.rodando = true; PEND++; pendUI();
+  (async () => {
+    while (f.prox) { const c = f.prox; f.prox = null; delete c._arquivos;
+      try { const j = await api('ccSalvar', { colab: c }); const k = S.colabs.findIndex(x => x.id === c.id); if (k >= 0) { const arq = S.colabs[k]._arquivos; Object.assign(S.colabs[k], j.colab, { _arquivos: arq }); } }
+      catch (e) { toast('Não salvou ' + titulo(c.nome) + ': ' + e.message + '. Tente de novo.', true); } }
+    f.rodando = false; PEND--; pendUI();
+  })();
+}
+window.addEventListener('beforeunload', e => { if (PEND) { e.preventDefault(); e.returnValue = ''; } });
+async function docGet(k) { const j = await api('ccDoc', { chave: k }); return (j.doc && j.doc.dados) || null; }
+async function docPut(k, dados) { const j = await api('ccDoc', { chave: k, dados }); return j.doc && j.doc.dados; }
 
 /* ---------- cadastro (no padrão de um sistema de DP) ---------- */
 const SIM_NAO = ['Sim', 'Não'], UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
@@ -87,7 +142,7 @@ const SECOES = {
   contrato: { t: 'Contrato', grupos: [
     ['Vínculo', [['matricula', 'Matrícula'], ['admissao', 'Data de admissão', 'date'], ['tipo', 'Tipo de contrato', ['CLT', 'CLT - experiência', 'Estágio', 'Jovem aprendiz', 'Temporário', 'Intermitente', 'PJ']], ['experiencia', 'Contrato de experiência', ['45 + 45 dias', '30 + 60 dias', '90 dias', 'Não se aplica']], ['empresa', 'Empresa (razão social)'], ['cnpj', 'CNPJ', 'cnpj']]],
     ['Cargo e remuneração', [['cargo', 'Cargo / função'], ['setor', 'Setor'], ['cbo', 'CBO'], ['salario', 'Salário base (R$)', 'money'], ['gestor', 'Gestor imediato']]],
-    ['Jornada', [['jornada', 'Jornada semanal', ['44h', '42h', '40h', '36h', '30h', '25h', '20h']], ['escala', 'Escala', ['5x2', '6x1', '12x36', 'Segunda a sexta']], ['horario', 'Horário'], ['folga', 'Folga fixa']]],
+    ['Jornada', [['jornada', 'Jornada semanal', ['44h', '42h', '40h', '36h', '30h', '25h', '20h']], ['escala', 'Escala', ['6x1', '5x2', '12x36', 'Segunda a sexta']], ['turno', 'Turno', ['Abertura', 'Intermediário', 'Fechamento', 'Administrativo']], ['entrada', 'Entrada', 'time'], ['saida', 'Saída', 'time'], ['intervalo', 'Intervalo'], ['folga', 'Folga fixa', ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo', 'Rodízio']]]],
     ['Benefícios', [['vt', 'Vale-transporte', SIM_NAO], ['va', 'Vale-alimentação', SIM_NAO], ['planoSaude', 'Plano de saúde', SIM_NAO], ['planoOdonto', 'Plano odontológico', SIM_NAO]]],
     ['Uniforme e EPI', [['camisa', 'Tamanho da camisa', ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG']], ['calca', 'Tamanho da calça'], ['calcado', 'Número do calçado']]],
     ['Desligamento', [['deslData', 'Data do desligamento', 'date'], ['deslTipo', 'Tipo de desligamento', ['Pedido de demissão', 'Sem justa causa', 'Com justa causa', 'Término de contrato', 'Acordo (art. 484-A)', 'Falecimento']], ['deslMotivo', 'Motivo / observação']]]] }
@@ -104,40 +159,130 @@ function experiencia(c) { // vencimentos do contrato de experiência
   return { v1: addD(a, p1 - 1), v2: addD(a, p2 - 1) };
 }
 
-/* ---------- telas ---------- */
-const ROTAS = { painel: pgPainel, colaboradores: pgLista, colaborador: pgPerfil, acessos: pgAcessos };
-const PERFIS = { ADMIN: 'Administrador', DP: 'Departamento Pessoal' };
-function shell(rota) {
-  const adm = S.user && S.user.adm;
-  const nav = [['painel', 'home', 'Painel'], ['colaboradores', 'users', 'Colaboradores']];
-  const breve = [['sun', 'Férias'], ['money', 'Folha de pagamento'], ['cal', 'Escalas e ponto'], ['alert', 'Faltas e medidas']];
-  $('#app').innerHTML = `<div class="app">
-    <aside class="side"><div class="brand"><div class="brand-mark">RC</div><div>RH Construções<small>R Center Casa &amp; Construção</small></div></div>
-      <nav class="nav">${nav.map(([k, i, t]) => `<a href="#/${k}" class="${rota === k || (k === 'colaboradores' && rota === 'colaborador') ? 'on' : ''}">${ic(i)} ${t}</a>`).join('')}
-        <div class="sec">Próximas etapas</div>${breve.map(([i, t]) => `<a class="off">${ic(i)} ${t}<span class="soon">em breve</span></a>`).join('')}
-        <div class="sec">Conta</div>${adm ? `<a href="#/acessos" class="${rota === 'acessos' ? 'on' : ''}">${ic('key')} Usuários e acessos</a>` : ''}${S.user.dono ? '' : `<a href="#" id="minhaSenha">${ic('shield')} Trocar minha senha</a>`}</nav>
-      <div class="me"><div class="av">${h(ini(S.user.nome))}</div><div style="flex:1;min-width:0"><b>${h(titulo(S.user.nome))}</b><span style="opacity:.7">${h(S.user.login)}</span></div><button class="btn ghost sm" id="sair" title="Sair" style="color:#fff">${ic('out')}</button></div></aside>
-    <main class="main" id="view"></main></div>
-    <nav class="mbar">${nav.map(([k, i, t]) => `<a href="#/${k}" class="${rota === k || (k === 'colaboradores' && rota === 'colaborador') ? 'on' : ''}">${ic(i)}${t}</a>`).join('')}${adm ? `<a href="#/acessos" class="${rota === 'acessos' ? 'on' : ''}">${ic('key')}Acessos</a>` : ''}<a href="#" id="sair2">${ic('out')}Sair</a></nav>`;
-  $('#sair').onclick = () => sair(); $('#sair2').onclick = e => { e.preventDefault(); sair(); };
-  if ($('#minhaSenha')) $('#minhaSenha').onclick = e => { e.preventDefault(); trocarSenha(false); };
+/* ---------- regras de DP ---------- */
+const TIPOS_AUS = [['Falta injustificada', 'FI', '#d1343f'], ['Falta justificada', 'FJ', '#c27a06'], ['Atestado médico', 'AT', '#2563eb'], ['Declaração de horas (consulta, exame)', 'DH', '#60a5fa'], ['Licença maternidade', 'LM', '#9333ea'], ['Licença paternidade', 'LP', '#9333ea'], ['Licença casamento (gala)', 'LC', '#9333ea'], ['Licença falecimento (nojo)', 'LN', '#9333ea'], ['Afastamento pelo INSS', 'IN', '#475569'], ['Folga compensatória', 'FC', '#14935a'], ['Outros', 'OU', '#8b97ad']];
+const AUS = Object.fromEntries(TIPOS_AUS.map(([t, s, c]) => [t, { s, c }]));
+const COR_FE = '#ff6a13', COR_SU = '#111827';
+const MEDIDAS = ['Advertência verbal', 'Advertência escrita', 'Suspensão'];
+const MOTIVOS = ['Atraso ou saída antecipada', 'Falta injustificada', 'Esquecimento de marcação do ponto', 'Descumprimento de norma interna', 'Uso indevido do celular', 'Desrespeito a colega, gestor ou cliente', 'Insubordinação', 'Negligência no trabalho', 'Uniforme ou EPI', 'Outros'];
+const PONTO = { 'Atraso': -1, 'Saída antecipada': -1, 'Esquecimento de marcação': 0, 'Hora extra 50%': 1, 'Hora extra 100%': 1, 'Intervalo não cumprido': 0, 'Banco de horas: crédito': 1, 'Banco de horas: débito': -1 };
+const TURNOS = ['Abertura', 'Intermediário', 'Fechamento', 'Administrativo'];
+const fimReg = r => r.tipo === 'ferias' ? addD(r.ini, (+r.dias || 1) - 1) : r.tipo === 'medida' ? (r.sub === 'Suspensão' && r.ini ? addD(r.ini, (+r.dias || 1) - 1) : '') : (r.fim || r.ini || r.data);
+const iniReg = r => r.tipo === 'medida' ? (r.sub === 'Suspensão' ? r.ini : '') : (r.ini || r.data);
+function folgaIdx(c) { const f = norm(ct(c).folga); if (!f) return -1; return DIAS_SEM.findIndex(d => f.startsWith(norm(d).slice(0, 3))); }
+function marcaDia(c, d) { // o que acontece com a pessoa no dia: férias, ausência, suspensão
+  for (const r of regsDe(c.id)) {
+    if (r.historico) continue; const a = iniReg(r), b = fimReg(r); if (!a || !b || d < a || d > b) continue;
+    if (r.tipo === 'ferias') return { s: 'FE', c: COR_FE, t: 'Férias', r };
+    if (r.tipo === 'medida') return { s: 'SU', c: COR_SU, t: 'Suspensão', r };
+    if (r.tipo === 'ausencia') { const x = AUS[r.sub] || AUS.Outros; return { s: x.s, c: x.c, t: r.sub, r }; }
+  }
+  return null;
 }
+const foraHoje = c => marcaDia(c, hoje());
+function mesesAquis(ini, ate) { const a = pD(ini), b = pD(ate); let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); const ref = new Date(a); ref.setMonth(a.getMonth() + m); if (ref > b) { m--; ref.setMonth(ref.getMonth() - 1); } const resto = Math.round((b - ref) / 864e5) + 1; return Math.min(12, Math.max(0, m + (resto >= 15 ? 1 : 0))); }
+function periodos(c) { // períodos aquisitivos (art. 130 e 134 da CLT)
+  const a = ct(c).admissao; if (!a) return [];
+  const hj = hoje(), ate = c.situacao === 'Desligado' && ct(c).deslData ? ct(c).deslData : hj, out = [];
+  const FI = regsDe(c.id, 'ausencia').filter(r => r.sub === 'Falta injustificada'), FE = regsDe(c.id, 'ferias');
+  for (let k = 0; k < 45; k++) {
+    const ini = addY(a, k); if (ini > ate) break;
+    const fim = addD(addY(a, k + 1), -1), limite = addY(fim, 1);
+    const faltas = FI.reduce((s, r) => s + sobrepoe(r.ini, r.fim || r.ini, ini, fim), 0);
+    const direito = faltas <= 5 ? 30 : faltas <= 14 ? 24 : faltas <= 23 ? 18 : faltas <= 32 ? 12 : 0;
+    const fer = FE.filter(r => r.periodo === ini).sort((x, y) => x.ini.localeCompare(y.ini)), gozo = fer.reduce((s, r) => s + (+r.dias || 0) + (+r.abono || 0), 0);
+    const completo = fim < ate, meses = completo ? 12 : mesesAquis(ini, ate), saldo = Math.max(0, direito - gozo);
+    const st = !completo ? 'aquisicao' : saldo <= 0 ? 'quitado' : hj > addD(limite, -saldo) ? 'vencida' : 'concessivo';
+    out.push({ ini, fim, limite, inicioAte: addD(limite, -saldo), faltas, direito, gozo, saldo, st, fer, meses, prop: Math.floor(direito * meses / 12) });
+  }
+  return out;
+}
+const ST_PER = { aquisicao: ['Em aquisição', 'b-info'], concessivo: ['A gozar', 'b-warn'], vencida: ['Vencida (pagar em dobro)', 'b-bad'], quitado: ['Gozada', 'b-ok'] };
+function sugestaoMedida(id) {
+  const M = regsDe(id, 'medida').filter(r => r.data >= addD(hoje(), -365));
+  if (!M.length) return 'Advertência verbal';
+  if (!M.some(r => r.sub === 'Advertência escrita' || r.sub === 'Suspensão')) return 'Advertência escrita';
+  const s = M.filter(r => r.sub === 'Suspensão').map(r => +r.dias || 1);
+  if (!s.length) return 'Suspensão de 1 dia'; const mx = Math.max(...s);
+  return mx < 3 ? 'Suspensão de 3 dias' : mx < 5 ? 'Suspensão de 5 dias' : 'Avaliar com o jurídico (reincidência grave)';
+}
+function calcFolha(c, m, man) { // prévia para conferência — INSS, IRRF, FGTS e reflexos ficam com a contabilidade
+  const sal = num(ct(c).salario), D = mesDias(m), i0 = D[0], f0 = D[D.length - 1];
+  const adm = ct(c).admissao || i0, desl = c.situacao === 'Desligado' ? (ct(c).deslData || '') : '';
+  if (adm > f0 || (desl && desl < i0) || (c.situacao === 'Desligado' && !desl)) return null;
+  const a = adm > i0 ? adm : i0, b = desl && desl < f0 ? desl : f0, diasC = a === i0 && b === f0 ? 30 : Math.min(30, nDias(a, b));
+  const vd = sal / 30, vh = sal / (ct(c).jornada === '44h' || !ct(c).jornada ? 220 : num(ct(c).jornada) * 5), R = regsDe(c.id);
+  let fi = 0, sus = 0, fer = 0, at = 0, mAtr = 0, mHe50 = 0, mHe100 = 0; const semanas = new Set();
+  R.forEach(r => {
+    if (r.tipo === 'ausencia' && r.sub === 'Falta injustificada') D.forEach(d => { if (d >= r.ini && d <= (r.fim || r.ini)) { fi++; const x = pD(d); x.setDate(x.getDate() - x.getDay()); semanas.add(iso(x)); } });
+    if (r.tipo === 'ausencia' && r.sub === 'Atestado médico') at += sobrepoe(r.ini, r.fim || r.ini, i0, f0);
+    if (r.tipo === 'medida' && r.sub === 'Suspensão' && r.ini) sus += sobrepoe(r.ini, fimReg(r), i0, f0);
+    if (r.tipo === 'ferias' && !r.historico) fer += sobrepoe(r.ini, fimReg(r), i0, f0);
+    if (r.tipo === 'ponto' && r.data >= i0 && r.data <= f0) { const mn = +r.minutos || 0; if (r.sub === 'Atraso' || r.sub === 'Saída antecipada') mAtr += mn; if (r.sub === 'Hora extra 50%') mHe50 += mn; if (r.sub === 'Hora extra 100%') mHe100 += mn; }
+  });
+  man = man || {};
+  const L = { diasC, fi, dsr: semanas.size, sus, fer, at, mAtr, mHe50, mHe100, salario: vd * diasC, he50: vh * 1.5 * mHe50 / 60, he100: vh * 2 * mHe100 / 60, outrosP: num(man.outrosP),
+    dFaltas: vd * (fi + semanas.size), dAtr: vh * mAtr / 60, dSus: vd * sus, vt: ct(c).vt === 'Sim' ? 0.06 * vd * diasC : 0, adiant: num(man.adiant), outrosD: num(man.outrosD), obs: man.obs || '' };
+  L.prov = L.salario + L.he50 + L.he100 + L.outrosP; L.desc = L.dFaltas + L.dAtr + L.dSus + L.vt + L.adiant + L.outrosD; L.liq = L.prov - L.desc;
+  return L;
+}
+
+/* ---------- telas ---------- */
+/* ---------- navegação (padrão HCM: trilho de módulos + abas no topo) ---------- */
+const MODS = [
+  { k: 'inicio', t: 'Início', r: 'Início', i: 'home' },
+  { k: 'pessoas', t: 'Pessoas', r: 'Pessoas', i: 'users', tabs: [['', 'Diretório'], ['relatorios', 'Relatórios']] },
+  { k: 'documentos', t: 'Documentos', r: 'Documentos', i: 'folder', tabs: [['', 'Documentos dos colaboradores'], ['pendencias', 'Pendências']] },
+  { k: 'ausencias', t: 'Ausências e férias', r: 'Ausências', i: 'cal', tabs: [['', 'Calendário'], ['ferias', 'Saldos de férias'], ['lancamentos', 'Lançamentos']] },
+  { k: 'ponto', t: 'Ponto e escalas', r: 'Ponto', i: 'clock', tabs: [['', 'Escala do mês'], ['ocorrencias', 'Ocorrências de ponto'], ['horarios', 'Horários e folgas']] },
+  { k: 'disciplinar', t: 'Medidas disciplinares', r: 'Disciplinar', i: 'gavel', tabs: [['', 'Medidas'], ['historico', 'Histórico por colaborador']] },
+  { k: 'folha', t: 'Folha de pagamento', r: 'Folha', i: 'money', tabs: [['', 'Prévia do mês'], ['fechamentos', 'Fechamentos']] },
+  { k: 'config', t: 'Configurações', r: 'Ajustes', i: 'gear', tabs: [['', 'Usuários e acessos', 1], ['empresa', 'Empresa'], ['feriados', 'Feriados']] }
+];
+const ALIAS = { painel: 'inicio', colaboradores: 'pessoas', acessos: 'config' };
+function shell(mod, sub) {
+  const M = MODS.find(m => m.k === mod), tabs = (M.tabs || []).filter(t => !t[2] || S.user.adm);
+  $('#app').innerHTML = `<div class="app">
+    <aside class="rail"><a class="logo" href="#/inicio" title="RH Construções">RC</a>
+      ${MODS.map(m => `<a href="#/${m.k}" class="${m.k === mod ? 'on' : ''}" title="${m.t}">${ic(m.i)}<span>${m.r}</span></a>`).join('')}
+      <div class="bot"><div id="sync" class="sync"></div><button class="avbtn" id="me" title="${h(titulo(S.user.nome))}"><div class="av">${h(ini(S.user.nome))}</div></button></div></aside>
+    <div class="wrap"><header class="mhead"><h1>${M.t}</h1>${tabs.length ? `<nav class="mtabs">${tabs.map(([k, t]) => `<a href="#/${mod}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}<div class="hact" id="hact"></div></header>
+    <main class="main" id="view"></main></div></div>`;
+  pendUI();
+  $('#me').onclick = e => { e.stopPropagation(); const old = $('.umenu'); if (old) return old.remove();
+    const m = document.createElement('div'); m.className = 'umenu';
+    m.innerHTML = `<div class="uh"><div class="av">${h(ini(S.user.nome))}</div><div><b>${h(titulo(S.user.nome))}</b><span>${h(S.user.login)} · ${S.user.dono ? 'Dono' : S.user.adm ? 'Administrador' : 'Departamento Pessoal'}</span></div></div>
+      ${S.user.adm ? `<a href="#/config">${ic('key')} Usuários e acessos</a>` : ''}${S.user.dono ? '' : `<a href="#" data-s>${ic('shield')} Trocar minha senha</a>`}<a href="#" data-o>${ic('out')} Sair</a>`;
+    document.body.appendChild(m); const fecha = () => { m.remove(); document.removeEventListener('click', fecha); }; setTimeout(() => document.addEventListener('click', fecha), 0);
+    const s = $('[data-s]', m); if (s) s.onclick = ev => { ev.preventDefault(); trocarSenha(false); }; $('[data-o]', m).onclick = ev => { ev.preventDefault(); sair(); }; };
+}
+const acoes = html => { const a = $('#hact'); if (a) a.innerHTML = html || ''; };
 function route() {
   if (!S.token || !S.user) return telaLogin();
-  const [r, id] = (location.hash.replace(/^#\/?/, '') || 'painel').split('/');
-  const rota = ROTAS[r] ? r : 'painel';
-  shell(rota); window.scrollTo(0, 0);
-  ROTAS[rota](id ? decodeURIComponent(id) : '');
+  let [r, a, b] = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/').map(decodeURIComponent);
+  r = ALIAS[r] || r;
+  if (r === 'colaborador') { shell('pessoas', ''); window.scrollTo(0, 0); return pgPerfil(a || ''); }
+  if (!MODS.some(m => m.k === r)) r = 'inicio';
+  if (r === 'config' && !S.user.adm && !a) a = 'empresa';
+  shell(r, a || ''); window.scrollTo(0, 0);
+  const fn = PAGINAS[r + (a ? '/' + a : '')] || PAGINAS[r]; fn(b || '');
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { if (SUJO && !confirm('Há alterações não salvas. Sair sem salvar?')) return; SUJO = false; const u = $('.umenu'); if (u) u.remove(); route(); });
 function sk(n) { return Array.from({ length: n }, () => '<div class="sk" style="height:64px;margin-bottom:10px"></div>').join(''); }
+const erroV = e => { $('#view').innerHTML = `<div class="card empty">${h(e.message || e)}</div>`; };
+function mesNav(onMuda, extra) { // seletor de mês
+  return { html: `<div class="mesnav"><button class="btn ghost sm" data-mp>${ic('left')}</button><b>${mesNome(S.mes)}</b><button class="btn ghost sm" data-mn>${ic('right')}</button></div>${extra || ''}`,
+    ligar: el => { $('[data-mp]', el).onclick = () => { S.mes = mesMais(S.mes, -1); onMuda(); }; $('[data-mn]', el).onclick = () => { S.mes = mesMais(S.mes, 1); onMuda(); }; } };
+}
+const colabSel = (id, sel, todos) => `<select class="input" id="${id}">${todos ? '<option value="">Todos os colaboradores</option>' : '<option value="">Escolha o colaborador</option>'}${(todos ? S.colabs : ativos(S.colabs)).slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(c => `<option value="${h(c.id)}" ${sel === c.id ? 'selected' : ''}>${h(titulo(c.nome))}</option>`).join('')}</select>`;
+const linkC = c => `<a href="#/colaborador/${encodeURIComponent(c.id)}" class="who" style="text-decoration:none;color:inherit"><div class="av">${h(ini(c.nome))}</div><div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || ''))}</span></div></a>`;
 
 /* login */
 function telaLogin(msg) {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art"><div class="brand"><div class="brand-mark">RC</div><div>R Center<br><small style="font-weight:500;opacity:.75">Casa &amp; Construção</small></div></div>
-      <div><h1>RH Construções</h1><p>O Departamento Pessoal da R Center Casa &amp; Construção em um só lugar: cadastro completo de cada colaborador, pasta com os documentos escaneados, admissão, aniversários e tempo de empresa.</p>
-      <ul><li>${ic('users')} Cadastro no padrão do eSocial</li><li>${ic('folder')} Pasta individual com os documentos</li><li>${ic('cake')} Aniversários e tempo de empresa</li><li>${ic('clock')} Vencimento da experiência</li></ul></div>
+      <div><h1>RH Construções</h1><p>O Departamento Pessoal da R Center Casa &amp; Construção em um só lugar.</p>
+      <ul><li>${ic('users')} Cadastro no padrão do eSocial e pasta individual</li><li>${ic('plane')} Férias, faltas, atestados e licenças</li><li>${ic('clock')} Escala do mês e ocorrências de ponto</li><li>${ic('gavel')} Advertências e suspensões com documento pronto</li><li>${ic('money')} Prévia da folha para conferência</li></ul></div>
       <small style="opacity:.6">Grupo R Center · uso interno · dados protegidos pela LGPD</small></div>
     <div class="login-box"><form class="login-card" id="fLogin"><h2>Entrar</h2><p class="muted">Entre com o login e a senha que o administrador criou para você.</p>
       ${msg ? `<div class="note" style="background:var(--bad-bg);color:var(--bad);margin-bottom:14px">${h(msg)}</div>` : ''}
@@ -152,31 +297,43 @@ function telaLogin(msg) {
 }
 function sair(expirou) { if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
 
-/* painel */
-async function pgPainel() {
-  const v = $('#view');
-  v.innerHTML = `<div class="top"><div><h1>Olá, ${h(titulo(S.user.nome).split(' ')[0])}</h1><div class="sub">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · R Center Casa &amp; Construção</div></div></div>${sk(3)}`;
-  let L; try { L = await carregar(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
-  const A = ativos(L), mes = new Date().getMonth() + 1, mm = String(mes).padStart(2, '0'), ano = new Date().getFullYear();
-  const niver = A.filter(c => (c.pessoal || {}).nasc && c.pessoal.nasc.slice(5, 7) === mm).sort((a, b) => a.pessoal.nasc.slice(8).localeCompare(b.pessoal.nasc.slice(8)));
-  const casa = A.filter(c => ct(c).admissao && ct(c).admissao.slice(5, 7) === mm && +ct(c).admissao.slice(0, 4) < ano).sort((a, b) => ct(a).admissao.slice(8).localeCompare(ct(b).admissao.slice(8)));
-  const exp = []; A.forEach(c => { const e = experiencia(c); if (!e) return; [['1º período', e.v1], ['2º período (efetivação)', e.v2]].forEach(([t, d]) => { const n = diasAte(d); if (n != null && n >= -3 && n <= 20) exp.push({ c, t, d, n }); }); }); exp.sort((a, b) => a.n - b.n);
-  const inc = A.filter(c => completo(c) < 100), admAno = L.filter(c => (ct(c).admissao || '').slice(0, 4) === String(ano)).length;
+/* início */
+async function pgInicio() {
+  const v = $('#view'); v.innerHTML = sk(3);
+  let L; try { L = await tudo(); } catch (e) { return erroV(e); }
+  const A = ativos(L), hj = hoje(), ano = +hj.slice(0, 4), nome1 = titulo(S.user.nome).split(' ')[0];
+  acoes(`<span class="muted">${cap(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>`);
+  // celebrações nos próximos 30 dias
+  const cel = []; A.forEach(c => {
+    [['nasc', (c.pessoal || {}).nasc, 'cake', 'Aniversário'], ['casa', ct(c).admissao, 'home', 'Tempo de casa']].forEach(([k, d, i, t]) => { if (!d) return;
+      let p = ano + d.slice(4); if (p < hj) p = (ano + 1) + d.slice(4); const n = diasAte(p), anos = +p.slice(0, 4) - +d.slice(0, 4);
+      if (n <= 30 && (k === 'nasc' || anos > 0)) cel.push({ c, d: p, n, i, t: k === 'nasc' ? t : anos + (anos > 1 ? ' anos' : ' ano') + ' de casa' }); }); });
+  cel.sort((a, b) => a.n - b.n);
+  const exp = []; A.forEach(c => { const e = experiencia(c); if (!e) return; [['1º período', e.v1], ['Efetivação', e.v2]].forEach(([t, d]) => { const n = diasAte(d); if (n != null && n >= -3 && n <= 20) exp.push({ c, t, d, n }); }); }); exp.sort((a, b) => a.n - b.n);
+  const fora = A.map(c => ({ c, m: foraHoje(c) })).filter(x => x.m);
+  const fer = []; A.forEach(c => periodos(c).forEach(p => { if (p.st === 'vencida' || (p.st === 'concessivo' && diasAte(p.inicioAte) <= 90)) fer.push({ c, p }); })); fer.sort((a, b) => a.p.inicioAte.localeCompare(b.p.inicioAte));
+  const prox = (S.regs || []).filter(r => r.tipo === 'ferias' && r.ini > hj && diasAte(r.ini) <= 45).sort((a, b) => a.ini.localeCompare(b.ini));
+  const inc = A.filter(c => completo(c) < 100), pontoAb = (S.regs || []).filter(r => r.tipo === 'ponto' && !r.tratado).length;
   const li = (c, dir, sub) => `<a class="li" href="#/colaborador/${encodeURIComponent(c.id)}" style="text-decoration:none;color:inherit"><div class="av">${h(ini(c.nome))}</div><div class="t"><b>${h(titulo(c.nome))}</b><span>${sub}</span></div>${dir}</a>`;
-  v.innerHTML = `<div class="top"><div><h1>Olá, ${h(titulo(S.user.nome).split(' ')[0])}</h1><div class="sub">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · R Center Casa &amp; Construção</div></div><span class="spacer"></span><a class="btn primary" href="#/colaboradores">${ic('users')} Colaboradores</a></div>
-  <div class="kpis">
-    <div class="kpi"><div class="ic">${ic('users')}</div><div><b>${A.length}</b><span>colaboradores ativos</span></div></div>
-    <div class="kpi g"><div class="ic">${ic('plus')}</div><div><b>${admAno}</b><span>admitidos em ${ano}</span></div></div>
-    <div class="kpi o"><div class="ic">${ic('cake')}</div><div><b>${niver.length}</b><span>aniversariantes em ${MESES[mes - 1]}</span></div></div>
-    <div class="kpi w"><div class="ic">${ic('alert')}</div><div><b>${inc.length}</b><span>cadastros incompletos</span></div></div>
+  const card = (i, t, sub, corpo, link) => `<div class="card"><div class="card-h">${ic(i)}<div><h3>${t}</h3>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="spacer"></span>${link ? `<a class="btn ghost sm" href="${link}">ver tudo ${ic('right')}</a>` : ''}</div>${corpo}</div>`;
+  v.innerHTML = `<div class="hello"><h2>Olá, ${h(nome1)}</h2><span class="muted">R Center Casa &amp; Construção · ${A.length} colaboradores ativos</span></div>
+  <div class="kpis k6">
+    <a class="kpi" href="#/pessoas"><div class="ic">${ic('users')}</div><div><b>${A.length}</b><span>ativos</span></div></a>
+    <a class="kpi o" href="#/ausencias"><div class="ic">${ic('cal')}</div><div><b>${fora.length}</b><span>fora hoje</span></div></a>
+    <a class="kpi w" href="#/ausencias/ferias"><div class="ic">${ic('plane')}</div><div><b>${fer.length}</b><span>férias para programar</span></div></a>
+    <a class="kpi" href="#/pessoas"><div class="ic">${ic('clock')}</div><div><b>${exp.length}</b><span>experiências vencendo</span></div></a>
+    <a class="kpi g" href="#/ponto/ocorrencias"><div class="ic">${ic('list')}</div><div><b>${pontoAb}</b><span>ocorrências de ponto em aberto</span></div></a>
+    <a class="kpi w" href="#/documentos/pendencias"><div class="ic">${ic('alert')}</div><div><b>${inc.length}</b><span>cadastros incompletos</span></div></a>
   </div>
-  ${!L.length ? `<div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Comece trazendo a equipe do Quadro</b><div class="muted">Importa as ${'pessoas'} que já estão no quadro da Casa &amp; Construção (nome, cargo, setor e admissão). Depois é só completar o cadastro de cada uma.</div></div><button class="btn primary" id="imp" data-busy="Importando...">${ic('import')} Importar do Quadro</button></div>` : ''}
+  ${!L.length ? `<div class="card" style="margin-bottom:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Comece trazendo a equipe do Quadro</b><div class="muted">Importa as pessoas que já estão no quadro da Casa &amp; Construção (nome, cargo, setor e admissão).</div></div><button class="btn primary" id="imp" data-busy="Importando...">${ic('import')} Importar do Quadro</button></div>` : ''}
+  <div class="sec-t">Próximas celebrações</div>
+  <div class="celeb">${cel.length ? cel.slice(0, 14).map(x => `<a class="cc" href="#/colaborador/${encodeURIComponent(x.c.id)}"><div class="av lg2">${h(ini(x.c.nome))}</div><b>${h(titulo(x.c.nome))}</b><span>${ic(x.i)} ${x.n === 0 ? 'Hoje' : x.d.slice(8) + '/' + x.d.slice(5, 7)}</span><small>${h(x.t)}</small></a>`).join('') : '<div class="card empty" style="flex:1">Nenhuma celebração nos próximos 30 dias.</div>'}</div>
   <div class="cols">
-    <div class="card"><div class="card-h">${ic('cake')}<div><h3>Aniversariantes de ${MESES[mes - 1]}</h3></div></div>${niver.length ? niver.map(c => { const d = c.pessoal.nasc, hj = d.slice(8) === hoje().slice(8); return li(c, `<span class="badge ${hj ? 'b-acc' : ''}">${hj ? 'Hoje!' : d.slice(8) + '/' + mm}</span>`, `${h(titulo(ct(c).cargo || ''))} · faz ${ano - +d.slice(0, 4)} anos`); }).join('') : '<div class="empty">Ninguém faz aniversário este mês (ou falta a data de nascimento no cadastro).</div>'}</div>
-    <div class="card"><div class="card-h">${ic('clock')}<div><h3>Contratos de experiência</h3><div class="sub">vencendo nos próximos 20 dias</div></div></div>${exp.length ? exp.map(x => li(x.c, `<span class="badge ${x.n < 0 ? 'b-bad' : x.n <= 5 ? 'b-warn' : ''}">${x.n < 0 ? 'venceu' : x.n === 0 ? 'hoje' : 'em ' + x.n + ' dias'}</span>`, `${x.t} · ${br(x.d)}`)).join('') : '<div class="empty">Nenhum vencimento próximo.</div>'}</div>
-    <div class="card"><div class="card-h">${ic('home')}<div><h3>Tempo de empresa em ${MESES[mes - 1]}</h3></div></div>${casa.length ? casa.map(c => li(c, `<span class="badge b-info">${ct(c).admissao.slice(8)}/${mm}</span>`, `completa ${ano - +ct(c).admissao.slice(0, 4)} ano(s) de casa`)).join('') : '<div class="empty">Ninguém completa ano de casa este mês.</div>'}</div>
+    ${card('cal', 'Quem está fora hoje', '', fora.length ? fora.map(x => li(x.c, `<span class="badge" style="background:${x.m.c};color:#fff;border:0">${h(x.m.s)}</span>`, h(x.m.t) + (x.m.r && fimReg(x.m.r) ? ' · volta ' + br(addD(fimReg(x.m.r), 1)) : ''))).join('') : '<div class="empty">Todo mundo trabalhando hoje.</div>', '#/ausencias')}
+    ${card('plane', 'Férias', 'vencidas, a vencer em até 90 dias e as próximas saídas', (fer.length || prox.length) ? fer.slice(0, 6).map(x => li(x.c, `<span class="badge ${x.p.st === 'vencida' ? 'b-bad' : 'b-warn'}">${x.p.st === 'vencida' ? 'vencida' : 'sair até ' + br(x.p.inicioAte)}</span>`, `${x.p.saldo} dias · período ${br(x.p.ini)} a ${br(x.p.fim)}`)).join('') + prox.slice(0, 5).map(r => li(cBy(r.colab), `<span class="badge b-acc">${br(r.ini)}</span>`, `sai de férias · ${r.dias} dias`)).join('') : '<div class="empty">Nada pendente de férias.</div>', '#/ausencias/ferias')}
+    ${card('clock', 'Contratos de experiência', 'vencendo nos próximos 20 dias', exp.length ? exp.map(x => li(x.c, `<span class="badge ${x.n < 0 ? 'b-bad' : x.n <= 5 ? 'b-warn' : ''}">${x.n < 0 ? 'venceu' : x.n === 0 ? 'hoje' : 'em ' + x.n + ' dias'}</span>`, `${x.t} · ${br(x.d)}`)).join('') : '<div class="empty">Nenhum vencimento próximo.</div>')}
   </div>
-  ${inc.length ? `<div class="card" style="margin-top:14px"><div class="card-h">${ic('alert')}<div><h3>Cadastros para completar</h3><div class="sub">faltam dados obrigatórios para o eSocial e a folha</div></div></div>${inc.slice(0, 12).map(c => li(c, `<div class="prog"><i style="width:${completo(c)}%"></i></div>`, 'falta: ' + h(faltando(c).slice(0, 4).join(', ')) + (faltando(c).length > 4 ? '…' : ''))).join('')}</div>` : ''}`;
+  ${inc.length ? `<div style="margin-top:14px">${card('alert', 'Cadastros para completar', 'faltam dados obrigatórios para o eSocial e a folha', inc.slice(0, 8).map(c => li(c, `<div class="prog"><i style="width:${completo(c)}%"></i></div>`, 'falta: ' + h(faltando(c).slice(0, 4).join(', ')) + (faltando(c).length > 4 ? '…' : ''))).join(''), '#/documentos/pendencias')}</div>` : ''}`;
   if ($('#imp')) $('#imp').onclick = e => importar(e.currentTarget);
 }
 async function importar(btn) { await rodar(btn, async () => { const j = await api('ccImportarQuadro'); toast(j.importados ? j.importados + ' colaborador(es) importado(s) do Quadro' : 'Todos do quadro já estavam cadastrados'); await carregar(true); route(); }); }
@@ -184,22 +341,21 @@ async function importar(btn) { await rodar(btn, async () => { const j = await ap
 /* lista */
 async function pgLista() {
   const v = $('#view'), f = JSON.parse(ls.get('rhc_f') || '{}'); f.q = f.q || ''; f.sit = f.sit || 'ativos'; f.setor = f.setor || '';
-  v.innerHTML = `<div class="top"><div><h1>Colaboradores</h1><div class="sub">Cadastro e pasta individual de cada colaborador</div></div></div>${sk(5)}`;
-  let L; try { L = await carregar(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+  v.innerHTML = sk(5);
+  let L; try { L = await tudo(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
   const setores = [...new Set(L.map(c => ct(c).setor).filter(Boolean))].sort();
-  v.innerHTML = `<div class="top"><div><h1>Colaboradores</h1><div class="sub">Cadastro e pasta individual de cada colaborador</div></div><span class="spacer"></span>
-    <button class="btn" id="imp" data-busy="Importando..." title="Traz quem está no quadro da loja e ainda não tem cadastro">${ic('import')} Importar do Quadro</button><button class="btn" id="csv">${ic('down')} Excel</button><button class="btn primary" id="novo">${ic('plus')} Novo colaborador</button></div>
-    <div class="toolbar"><input class="input search" id="q" placeholder="Buscar por nome, CPF, cargo..." value="${h(f.q)}">
+  acoes(`<button class="btn" id="imp" data-busy="Importando..." title="Traz quem está no quadro da loja e ainda não tem cadastro">${ic('import')} Importar do Quadro</button><button class="btn" id="csv">${ic('down')} Excel</button><button class="btn primary" id="novo">${ic('plus')} Novo colaborador</button>`);
+  v.innerHTML = `<div class="toolbar"><input class="input search" id="q" placeholder="Buscar por nome, CPF, cargo..." value="${h(f.q)}">
       <select class="input" id="sit"><option value="ativos">Ativos</option>${SITUACOES.map(s => `<option ${f.sit === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="todos">Todos</option></select>
       <select class="input" id="set"><option value="">Todos os setores</option>${setores.map(s => `<option ${f.setor === s ? 'selected' : ''}>${h(s)}</option>`).join('')}</select><span class="badge" id="n"></span></div>
-    <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Setor</th><th>Admissão</th><th>Tempo de casa</th><th>Situação</th><th>Cadastro</th><th>Pasta</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+    <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Setor</th><th>Admissão</th><th>Tempo de casa</th><th>Situação</th><th>Hoje</th><th>Cadastro</th><th>Pasta</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
   $('#sit').value = f.sit;
   let R = [];
   const draw = () => {
     const q = norm(f.q), qd = f.q.replace(/\D/g, '');
     R = L.filter(c => (f.sit === 'todos' || (f.sit === 'ativos' ? c.situacao !== 'Desligado' : (c.situacao || 'Ativo') === f.sit)) && (!f.setor || ct(c).setor === f.setor) && (!q || norm([c.nome, ct(c).cargo, ct(c).setor, ct(c).matricula].join(' ')).includes(q) || (qd.length >= 3 && String((c.docs || {}).cpf || '').replace(/\D/g, '').includes(qd))));
     $('#n').textContent = R.length + ' colaborador' + (R.length === 1 ? '' : 'es');
-    $('#tb').innerHTML = R.length ? R.map(c => { const p = completo(c); return `<tr class="click" data-id="${h(c.id)}"><td><div class="who"><div class="av">${h(ini(c.nome))}</div><div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || 'sem cargo'))}</span></div></div></td><td>${h(titulo(ct(c).setor || '—'))}</td><td>${br(ct(c).admissao)}</td><td>${h(tempoCasa(ct(c).admissao) || '—')}</td><td>${sitBadge(c.situacao)}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="prog"><i style="width:${p}%;${p < 60 ? 'background:var(--warn)' : ''}"></i></div><small class="muted">${p}%</small></div></td><td><span class="badge">${ic('folder')} ${c._arquivos || 0}</span></td></tr>`; }).join('') : `<tr><td colspan="7" class="empty">${L.length ? 'Ninguém com esses filtros.' : 'Nenhum colaborador cadastrado ainda. Use “Importar do Quadro” ou “Novo colaborador”.'}</td></tr>`;
+    $('#tb').innerHTML = R.length ? R.map(c => { const p = completo(c); return `<tr class="click" data-id="${h(c.id)}"><td><div class="who"><div class="av">${h(ini(c.nome))}</div><div><b>${h(titulo(c.nome))}</b><span>${h(titulo(ct(c).cargo || 'sem cargo'))}</span></div></div></td><td>${h(titulo(ct(c).setor || '—'))}</td><td>${br(ct(c).admissao)}</td><td>${h(tempoCasa(ct(c).admissao) || '—')}</td><td>${sitBadge(c.situacao)}</td><td>${(m => m ? `<span class="badge" style="background:${m.c};color:#fff;border:0" title="${h(m.t)}">${h(m.t)}</span>` : '<span class="faint">—</span>')(foraHoje(c))}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="prog"><i style="width:${p}%;${p < 60 ? 'background:var(--warn)' : ''}"></i></div><small class="muted">${p}%</small></div></td><td><span class="badge">${ic('folder')} ${c._arquivos || 0}</span></td></tr>`; }).join('') : `<tr><td colspan="8" class="empty">${L.length ? 'Ninguém com esses filtros.' : 'Nenhum colaborador cadastrado ainda. Use “Importar do Quadro” ou “Novo colaborador”.'}</td></tr>`;
     $$('#tb tr[data-id]').forEach(tr => tr.onclick = () => { location.hash = '#/colaborador/' + encodeURIComponent(tr.dataset.id); });
   };
   const salvaF = () => ls.set('rhc_f', JSON.stringify(f));
@@ -229,19 +385,20 @@ function exportar(R) {
 }
 
 /* perfil */
-const ABAS = [['resumo', 'Resumo', 'home'], ['pessoal', 'Dados pessoais', 'users'], ['docs', 'Documentos', 'file'], ['contato', 'Contato e endereço', 'home'], ['banco', 'Bancário', 'money'], ['contrato', 'Contrato', 'shield'], ['deps', 'Dependentes', 'users'], ['pasta', 'Pasta', 'folder']];
+const ABAS = [['resumo', 'Resumo', 'home'], ['pessoal', 'Dados pessoais', 'users'], ['docs', 'Documentos', 'file'], ['contato', 'Contato', 'home'], ['banco', 'Bancário', 'money'], ['contrato', 'Contrato', 'shield'], ['deps', 'Dependentes', 'users'], ['pasta', 'Pasta', 'folder'], ['ferias', 'Férias', 'plane'], ['ocorr', 'Ocorrências', 'list']];
 let SUJO = false;
 window.addEventListener('beforeunload', e => { if (SUJO) { e.preventDefault(); e.returnValue = ''; } });
-async function pgPerfil(id) {
-  const v = $('#view'); v.innerHTML = sk(4);
-  let L; try { L = await carregar(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+async function pgPerfil(id, quieto) {
+  const v = $('#view'), y = window.scrollY; if (!quieto) v.innerHTML = sk(4);
+  let L; try { L = await tudo(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+  if (quieto) setTimeout(() => window.scrollTo(0, y), 0);
   const c = L.find(x => x.id === id); if (!c) { v.innerHTML = `<div class="card empty">Cadastro não encontrado. <a href="#/colaboradores">Voltar</a></div>`; return; }
   const aba = sessionStorage.getItem('rhc_aba_' + id) || 'resumo'; SUJO = false;
   const ad = ct(c).admissao, idd = idade((c.pessoal || {}).nasc);
-  v.innerHTML = `<div class="top"><a class="btn ghost sm" href="#/colaboradores">${ic('back')} Colaboradores</a><span class="spacer"></span><button class="btn" id="ficha">${ic('print')} Ficha cadastral</button>${S.user.adm ? `<button class="btn danger" id="del">${ic('trash')}</button>` : ''}</div>
-  <div class="card"><div class="ph"><div class="av lg">${h(ini(c.nome))}</div><div style="min-width:0"><h2>${h(titulo(c.nome))}</h2><div class="meta">${h(titulo(ct(c).cargo || 'Cargo não informado'))}${ct(c).setor ? ' · ' + h(titulo(ct(c).setor)) : ''} ${sitBadge(c.situacao)}</div></div>
+  acoes(`<a class="btn ghost" href="#/pessoas">${ic('back')} Diretório</a><button class="btn" id="ficha">${ic('print')} Ficha cadastral</button>${S.user.adm ? `<button class="btn danger" id="del" title="Excluir cadastro">${ic('trash')}</button>` : ''}`);
+  v.innerHTML = `<div class="card"><div class="ph"><div class="av lg">${h(ini(c.nome))}</div><div style="min-width:0"><h2>${h(titulo(c.nome))}</h2><div class="meta">${h(titulo(ct(c).cargo || 'Cargo não informado'))}${ct(c).setor ? ' · ' + h(titulo(ct(c).setor)) : ''} ${sitBadge(c.situacao)}</div></div>
     <div class="facts"><div><span>Admissão</span><b>${br(ad)}</b></div><div><span>Tempo de casa</span><b>${h(tempoCasa(ad) || '—')}</b></div><div><span>Idade</span><b>${idd != null ? idd + ' anos' : '—'}</b></div><div><span>Cadastro</span><b>${completo(c)}%</b></div></div></div></div>
-  <div class="tabs">${ABAS.map(([k, t, i]) => `<a href="#" data-aba="${k}" class="${k === aba ? 'on' : ''}">${ic(i)} ${t}${k === 'pasta' ? ` <span class="badge">${c._arquivos || 0}</span>` : ''}</a>`).join('')}</div><div id="aba"></div>`;
+  <div class="tabs">${ABAS.map(([k, t, i]) => `<a href="#" data-aba="${k}" class="${k === aba ? 'on' : ''}">${t}${k === 'pasta' ? ` <span class="badge">${c._arquivos || 0}</span>` : ''}</a>`).join('')}</div><div id="aba"></div>`;
   $$('.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); if (SUJO && !confirm('Há alterações não salvas nesta aba. Sair sem salvar?')) return; SUJO = false; sessionStorage.setItem('rhc_aba_' + id, a.dataset.aba); $$('.tabs a').forEach(x => x.classList.toggle('on', x === a)); abrirAba(c, a.dataset.aba); });
   $('#ficha').onclick = () => fichaPDF(c);
   if ($('#del')) $('#del').onclick = () => modal('Excluir cadastro', `<p>Excluir o cadastro de <b>${h(titulo(c.nome))}</b> e <b>todos os arquivos da pasta</b>? Isso não pode ser desfeito.</p><p class="muted">Para quem saiu da empresa, prefira mudar a situação para “Desligado” na aba Contrato: o histórico fica guardado.</p>`, 'Excluir definitivamente', async () => { await api('ccExcluir', { id: c.id }); S.colabs = null; toast('Cadastro excluído'); location.hash = '#/colaboradores'; }, true);
@@ -252,6 +409,8 @@ function abrirAba(c, aba) {
   if (aba === 'resumo') return abaResumo(c, el);
   if (aba === 'deps') return abaDeps(c, el);
   if (aba === 'pasta') return abaPasta(c, el);
+  if (aba === 'ferias') return abaFerias(c, el);
+  if (aba === 'ocorr') return abaOcorr(c, el);
   abaForm(c, aba, el);
 }
 function abaResumo(c, el) {
@@ -273,7 +432,7 @@ const expBadge = d => { const n = diasAte(d); return n == null ? '' : `<span cla
 function campoHTML(sec, [k, label, tipo], val) {
   const id = 'f_' + k, v = val == null ? '' : val;
   if (Array.isArray(tipo)) return `<div class="field"><label for="${id}">${label}</label><select class="input" id="${id}" data-k="${k}"><option value=""></option>${tipo.map(o => `<option ${String(v) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
-  const t = tipo === 'date' ? 'date' : tipo === 'email' ? 'email' : 'text', im = ['cpf', 'tel', 'cep', 'cnpj', 'money'].includes(tipo) ? 'inputmode="numeric"' : '';
+  const t = tipo === 'date' ? 'date' : tipo === 'time' ? 'time' : tipo === 'email' ? 'email' : 'text', im = ['cpf', 'tel', 'cep', 'cnpj', 'money'].includes(tipo) ? 'inputmode="numeric"' : '';
   return `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" type="${t}" data-k="${k}" data-m="${tipo || ''}" ${im} value="${h(v)}"></div>`;
 }
 function abaForm(c, sec, el) {
@@ -294,11 +453,10 @@ function abaForm(c, sec, el) {
     if (o.cpf && !cpfOk(o.cpf)) throw new Error('CPF inválido. Confira os números.');
     if (o.email && !/^\S+@\S+\.\S+$/.test(o.email)) throw new Error('E-mail inválido.');
     const novo = JSON.parse(JSON.stringify(c));
-    if (sec === 'contrato') { novo.situacao = o.situacao || 'Ativo'; delete o.situacao; ['cargo', 'setor'].forEach(k => { o[k] = String(o[k] || '').toUpperCase(); }); if (o.deslData && novo.situacao !== 'Desligado' && confirm('Há data de desligamento. Mudar a situação para “Desligado”?')) novo.situacao = 'Desligado'; }
+    if (sec === 'contrato') { novo.situacao = o.situacao || 'Ativo'; delete o.situacao; ['cargo', 'setor'].forEach(k => { o[k] = String(o[k] || '').toUpperCase(); }); if (o.deslData && novo.situacao !== 'Desligado' && confirm('Há data de desligamento. Mudar a situação para “Desligado”?')) novo.situacao = 'Desligado'; if (o.entrada && o.saida) o.horario = o.entrada + ' às ' + o.saida + (o.intervalo ? ' (intervalo ' + o.intervalo + ')' : ''); }
     if (sec === 'pessoal') { if (o._nome) novo.nome = o._nome; delete o._nome; }
     novo[sec] = o;
-    const j = await api('ccSalvar', { colab: novo });
-    Object.assign(c, j.colab); SUJO = false; toast('Salvo'); route();
+    Object.assign(c, novo); SUJO = false; salvarColabBg(novo); toast('Salvo'); pgPerfil(c.id, true);
   }); };
 }
 function abaDeps(c, el) {
@@ -312,7 +470,7 @@ function abaDeps(c, el) {
     el.oninput = () => { SUJO = true; };
     $('#add', el).onclick = () => { ler(); D.push({ nome: '', parentesco: '', nasc: '', cpf: '', irrf: false, sf: false }); draw(); };
     $$('[data-rm]', el).forEach(b => b.onclick = () => { ler(); D.splice(+b.dataset.rm, 1); SUJO = true; draw(); });
-    $('#salvar', el).onclick = e => rodar(e.currentTarget, async () => { ler(); const bad = D.find(d => d.cpf && !cpfOk(d.cpf)); if (bad) throw new Error('CPF inválido no dependente ' + (bad.nome || '')); const novo = JSON.parse(JSON.stringify(c)); novo.deps = D.filter(d => d.nome); const j = await api('ccSalvar', { colab: novo }); Object.assign(c, j.colab); SUJO = false; toast('Dependentes salvos'); route(); });
+    $('#salvar', el).onclick = e => rodar(e.currentTarget, async () => { ler(); const bad = D.find(d => d.cpf && !cpfOk(d.cpf)); if (bad) throw new Error('CPF inválido no dependente ' + (bad.nome || '')); const novo = JSON.parse(JSON.stringify(c)); novo.deps = D.filter(d => d.nome); Object.assign(c, novo); SUJO = false; salvarColabBg(novo); toast('Dependentes salvos'); pgPerfil(c.id, true); });
   };
   draw();
 }
@@ -401,8 +559,8 @@ function fichaPDF(c) {
 /* usuários e acessos (administrador) */
 async function pgAcessos() {
   const v = $('#view'); if (!S.user.adm) { v.innerHTML = '<div class="card empty">Só o administrador vê esta tela.</div>'; return; }
-  const topo = `<div class="top"><div><h1>Usuários e acessos</h1><div class="sub">Quem pode entrar no RH Construções</div></div><span class="spacer"></span><button class="btn primary" id="novoU">${ic('plus')} Criar acesso</button></div>`;
-  v.innerHTML = topo + sk(2);
+  const topo = ''; acoes(`<button class="btn primary" id="novoU">${ic('plus')} Criar acesso</button>`);
+  v.innerHTML = sk(2);
   let U = [], dono = '';
   const carregarU = async (op, p) => { const r = await api(op || 'ccUsuarios', p || {}); U = r.usuarios || []; dono = r.dono || ''; };
   try { await carregarU(); } catch (e) { v.innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
@@ -442,6 +600,429 @@ function trocarSenha(obrigatorio) {
     });
   if (obrigatorio) { $$('[data-x]', m).forEach(b => b.remove()); m.onclick = null; }
 }
+
+/* =========================== PESSOAS · relatórios =========================== */
+async function pgPessoasRel() {
+  const v = $('#view'); v.innerHTML = sk(3);
+  let L; try { L = await tudo(); } catch (e) { return erroV(e); }
+  const A = ativos(L), hj = hoje();
+  const conta = f => { const o = {}; A.forEach(c => { const k = f(c) || 'Não informado'; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const barras = E => { const mx = Math.max(1, ...E.map(x => x[1])); return `<div class="bars">${E.map(([k, n]) => `<div class="b"><span title="${h(k)}">${h(titulo(k))}</span><div><i style="width:${n / mx * 100}%"></i></div><b>${n}</b></div>`).join('')}</div>`; };
+  const faixaCasa = c => { const a = ct(c).admissao; if (!a) return ''; const d = (pD(hj) - pD(a)) / 864e5 / 30.44; return d < 3 ? '1. até 3 meses' : d < 12 ? '2. 3 a 12 meses' : d < 24 ? '3. 1 a 2 anos' : d < 60 ? '4. 2 a 5 anos' : '5. mais de 5 anos'; };
+  const faixaIdade = c => { const i = idade((c.pessoal || {}).nasc); return i == null ? '' : i < 25 ? '1. até 24 anos' : i < 35 ? '2. 25 a 34 anos' : i < 45 ? '3. 35 a 44 anos' : i < 55 ? '4. 45 a 54 anos' : '5. 55 anos ou mais'; };
+  const ord = E => E.sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => [k.replace(/^\d\. /, ''), n]);
+  const meses = Array.from({ length: 12 }, (_, i) => mesMais(hj.slice(0, 7), i - 11));
+  const mov = meses.map(m => ({ m, adm: L.filter(c => (ct(c).admissao || '').slice(0, 7) === m).length, desl: L.filter(c => (ct(c).deslData || '').slice(0, 7) === m).length }));
+  const tAdm = mov.reduce((s, x) => s + x.adm, 0), tDesl = mov.reduce((s, x) => s + x.desl, 0), turn = A.length ? ((tAdm + tDesl) / 2 / A.length * 100) : 0;
+  acoes(`<button class="btn" onclick="print()">${ic('print')} Imprimir</button>`);
+  v.innerHTML = `<div class="kpis"><div class="kpi"><div class="ic">${ic('users')}</div><div><b>${A.length}</b><span>colaboradores ativos</span></div></div><div class="kpi g"><div class="ic">${ic('plus')}</div><div><b>${tAdm}</b><span>admissões em 12 meses</span></div></div><div class="kpi o"><div class="ic">${ic('out')}</div><div><b>${tDesl}</b><span>desligamentos em 12 meses</span></div></div><div class="kpi w"><div class="ic">${ic('chart')}</div><div><b>${turn.toFixed(1).replace('.', ',')}%</b><span>rotatividade em 12 meses</span></div></div></div>
+  <div class="cols c2">
+    <div class="card"><div class="card-h">${ic('users')}<h3>Por setor</h3></div>${barras(conta(c => ct(c).setor))}</div>
+    <div class="card"><div class="card-h">${ic('shield')}<h3>Por cargo</h3></div>${barras(conta(c => ct(c).cargo))}</div>
+    <div class="card"><div class="card-h">${ic('home')}<h3>Tempo de casa</h3></div>${barras(ord(conta(faixaCasa)))}</div>
+    <div class="card"><div class="card-h">${ic('cake')}<h3>Faixa etária</h3></div>${barras(ord(conta(faixaIdade)))}</div>
+    <div class="card"><div class="card-h">${ic('users')}<h3>Sexo</h3></div>${barras(conta(c => (c.pessoal || {}).sexo))}</div>
+    <div class="card"><div class="card-h">${ic('file')}<h3>Tipo de contrato</h3></div>${barras(conta(c => ct(c).tipo))}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="card-h">${ic('chart')}<h3>Admissões e desligamentos — últimos 12 meses</h3></div><div class="tblw"><table class="tbl"><thead><tr><th>Mês</th>${mov.map(x => `<th style="text-align:center">${x.m.slice(5)}/${x.m.slice(2, 4)}</th>`).join('')}</tr></thead><tbody>
+    <tr><td><b>Admissões</b></td>${mov.map(x => `<td style="text-align:center">${x.adm || '·'}</td>`).join('')}</tr><tr><td><b>Desligamentos</b></td>${mov.map(x => `<td style="text-align:center">${x.desl || '·'}</td>`).join('')}</tr></tbody></table></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">Rotatividade = média de admissões e desligamentos dividida pelo número de ativos. Desligamentos contam pela data informada na aba Contrato.</div></div>`;
+}
+
+/* =========================== DOCUMENTOS =========================== */
+async function pgDocs() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  let A; try { await tudo(); A = S.arqTodos || (S.arqTodos = (await api('ccArqTodos')).arquivos || []); } catch (e) { return erroV(e); }
+  const f = { q: '', cat: '' };
+  acoes(`<button class="btn" id="rf">${ic('refresh')} Atualizar</button>`);
+  $('#rf').onclick = () => { S.arqTodos = null; pgDocs(); };
+  v.innerHTML = `<div class="toolbar"><input class="input search" id="q" placeholder="Buscar por colaborador, arquivo ou descrição..."><select class="input" id="cat"><option value="">Todas as pastas</option>${CATS.map(k => `<option>${k}</option>`).join('')}</select><span class="badge" id="n"></span></div><div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Documento</th><th>Pasta</th><th>Enviado</th><th>Tamanho</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  const draw = () => {
+    const q = norm(f.q), R = A.filter(a => (!f.cat || a.categoria === f.cat) && (!q || norm([cBy(a.colab).nome, a.nome, a.descricao].join(' ')).includes(q))).sort((a, b) => String(b.em).localeCompare(String(a.em)));
+    $('#n').textContent = R.length + ' arquivo(s)';
+    $('#tb').innerHTML = R.length ? R.slice(0, 400).map(a => { const [k, t] = tipoArq(a); return `<tr><td>${linkC(cBy(a.colab))}</td><td><div style="display:flex;gap:10px;align-items:center"><div class="fi sm ${k}">${t}</div><div><b>${h(a.descricao || a.nome)}</b>${a.descricao ? `<div class="muted" style="font-size:12px">${h(a.nome)}</div>` : ''}</div></div></td><td><span class="badge">${h(a.categoria)}</span></td><td>${new Date(a.em).toLocaleDateString('pt-BR')}<div class="muted" style="font-size:12px">${h(titulo(a.por))}</div></td><td>${fmtBytes(a.tamanho)}</td><td style="white-space:nowrap"><button class="btn sm" data-ver="${h(a.id)}" data-busy="Abrindo...">${ic('eye')} Ver</button> <button class="btn sm ghost" data-bx="${h(a.id)}" data-busy="...">${ic('down')}</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="empty">Nenhum documento com esses filtros.</td></tr>';
+    $$('[data-ver]').forEach(b => b.onclick = () => abrirArq(b, b.dataset.ver, false)); $$('[data-bx]').forEach(b => b.onclick = () => abrirArq(b, b.dataset.bx, true));
+  };
+  $('#q').oninput = e => { f.q = e.target.value; draw(); }; $('#cat').onchange = e => { f.cat = e.target.value; draw(); };
+  draw();
+}
+const DOC_OBRIG = ['Documentos pessoais', 'Admissão', 'Contrato e aditivos', 'ASO e saúde ocupacional'];
+async function pgDocsPend() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  let A; try { await tudo(); A = S.arqTodos || (S.arqTodos = (await api('ccArqTodos')).arquivos || []); } catch (e) { return erroV(e); }
+  const tem = {}; A.forEach(a => { (tem[a.colab] = tem[a.colab] || {})[a.categoria] = 1; });
+  const R = ativos(S.colabs).map(c => ({ c, falta: DOC_OBRIG.filter(k => !(tem[c.id] || {})[k]), cad: faltando(c) })).filter(x => x.falta.length || x.cad.length).sort((a, b) => (b.falta.length + b.cad.length) - (a.falta.length + a.cad.length));
+  acoes('');
+  v.innerHTML = `<div class="note" style="margin-bottom:14px">${ic('folder')} Toda pasta deve ter pelo menos: ${DOC_OBRIG.join(', ')}. E o cadastro precisa dos dados obrigatórios do eSocial.</div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Documentos que faltam na pasta</th><th>Dados que faltam no cadastro</th><th></th></tr></thead><tbody>${R.length ? R.map(x => `<tr><td>${linkC(x.c)}</td><td>${x.falta.map(k => `<span class="badge b-warn">${h(k)}</span>`).join(' ') || '<span class="badge b-ok">completa</span>'}</td><td style="max-width:360px">${x.cad.length ? `<span class="muted" style="font-size:12.5px">${h(x.cad.join(', '))}</span>` : '<span class="badge b-ok">completo</span>'}</td><td><a class="btn sm" href="#/colaborador/${encodeURIComponent(x.c.id)}">Abrir</a></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Tudo em dia: nenhuma pendência.</td></tr>'}</tbody></table></div></div>`;
+}
+
+/* =========================== GRADE MENSAL (calendário e escala) =========================== */
+function gradeHTML(L, m, cel, opt) {
+  const D = mesDias(m), hj = hoje(), grupos = {};
+  L.forEach(c => { const s = ct(c).setor || 'SEM SETOR'; (grupos[s] = grupos[s] || []).push(c); });
+  const head = `<tr><th class="nm">Colaborador</th>${D.map(d => { const w = dow(d), fr = feriado(d); return `<th class="${w === 0 || w === 6 ? 'we' : ''} ${d === hj ? 'hj' : ''} ${fr ? 'fr' : ''}" title="${h(fr)}">${DS[w]}<br><b>${+d.slice(8)}</b></th>`; }).join('')}${opt.tot ? '<th>Total</th>' : ''}</tr>`;
+  let rows = '';
+  Object.keys(grupos).sort().forEach(g => {
+    rows += `<tr class="sec"><td class="nm" colspan="${D.length + 1 + (opt.tot ? 1 : 0)}">${h(titulo(g))}</td></tr>`;
+    grupos[g].sort((a, b) => a.nome.localeCompare(b.nome)).forEach(c => {
+      let tot = 0;
+      rows += `<tr><td class="nm"><a href="#/colaborador/${encodeURIComponent(c.id)}"><b>${h(titulo(c.nome))}</b></a><span>${h(opt.sub ? opt.sub(c) : titulo(ct(c).cargo || ''))}</span></td>${D.map(d => { const x = cel(c, d); if (x && x.conta) tot++; const w = dow(d); return `<td class="${w === 0 || w === 6 ? 'we' : ''} ${d === hj ? 'hj' : ''} ${opt.click ? 'ck' : ''}" data-c="${h(c.id)}" data-d="${d}" title="${h(x && x.t || '')}">${x && x.s ? `<span class="cel" style="background:${x.c};color:${x.fg || '#fff'}">${h(x.s)}</span>` : ''}</td>`; }).join('')}${opt.tot ? `<td><b>${tot}</b></td>` : ''}</tr>`;
+    });
+  });
+  if (opt.rodape) rows += opt.rodape(D);
+  return `<div class="gr"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+}
+const legenda = itens => `<div class="leg">${itens.map(([s, c, t]) => `<span><i style="background:${c}"></i><b>${s}</b> ${t}</span>`).join('')}</div>`;
+const LEG_AUS = [['FE', COR_FE, 'Férias'], ...TIPOS_AUS.map(([t, s, c]) => [s, c, t]), ['SU', COR_SU, 'Suspensão']];
+
+/* =========================== AUSÊNCIAS E FÉRIAS =========================== */
+async function pgCalendario() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const nav = mesNav(pgCalendario);
+  acoes(nav.html + `<button class="btn" id="nF">${ic('plane')} Programar férias</button><button class="btn primary" id="nA">${ic('plus')} Registrar ausência</button>`); nav.ligar($('#hact'));
+  $('#nF').onclick = () => formFerias(null, {}); $('#nA').onclick = () => formAus(null, {});
+  const fixa = (c, d) => folgaIdx(c) === dow(d);
+  v.innerHTML = gradeHTML(ativos(S.colabs), S.mes, (c, d) => { const x = marcaDia(c, d); if (x) return Object.assign({ conta: true }, x); if (feriado(d)) return { s: 'FR', c: '#fde68a', fg: '#7c5a00', t: feriado(d) }; if (fixa(c, d)) return { s: '·', c: 'transparent', fg: '#94a3b8', t: 'Folga fixa' }; return null; }, { click: true, tot: true, sub: c => (foraHoje(c) || {}).t || titulo(ct(c).cargo || '') }) + legenda(LEG_AUS.concat([['FR', '#fde68a', 'Feriado'], ['·', '#e2e8f0', 'Folga fixa']])) + '<div class="muted" style="font-size:12px;margin-top:6px">Toque num dia vazio para registrar uma ausência; toque numa marcação para abrir o lançamento. Total = dias fora no mês.</div>';
+  $$('.gr td.ck').forEach(td => td.onclick = () => { const x = marcaDia(cBy(td.dataset.c), td.dataset.d); if (x && x.r) return abrirReg(x.r); formAus(null, { colab: td.dataset.c, ini: td.dataset.d }); });
+}
+function abrirReg(r) { if (r.tipo === 'ferias') return formFerias(r); if (r.tipo === 'ausencia') return formAus(r); if (r.tipo === 'medida') return formMedida(r); if (r.tipo === 'ponto') return formPonto(r); }
+const posSalvar = () => { const a = $('.tabs a.on[data-aba]'); if (a && location.hash.startsWith('#/colaborador/')) { const id = decodeURIComponent(location.hash.split('/')[2]); abrirAba(cBy(id), a.dataset.aba); } else route(); };
+function formAus(r, pre) {
+  r = r || Object.assign({ tipo: 'ausencia', sub: 'Atestado médico', ini: hoje(), fim: '' }, pre);
+  const m = modal(r.id ? 'Ausência' : 'Registrar ausência', `<div class="field"><label>Colaborador</label>${colabSel('aC', r.colab)}</div>
+    <div class="grid2"><div class="field"><label>Tipo</label><select class="input" id="aT">${TIPOS_AUS.map(([t]) => `<option ${r.sub === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>CID (atestado, opcional)</label><input class="input" id="aCid" value="${h(r.cid)}"></div></div>
+    <div class="grid3"><div class="field"><label>De</label><input class="input" type="date" id="aI" value="${h(r.ini)}"></div><div class="field"><label>Até</label><input class="input" type="date" id="aF" value="${h(r.fim || r.ini)}"></div><div class="field"><label>Horas (se parcial)</label><input class="input" id="aH" placeholder="ex.: 2:30" value="${h(r.horas)}"></div></div>
+    <div class="field"><label>Observação</label><textarea class="input" id="aO">${h(r.obs)}</textarea></div>
+    <div class="muted" id="aInfo" style="font-size:12.5px"></div>
+    ${r.id ? `<div style="margin-top:12px"><button class="btn sm danger" id="aDel">${ic('trash')} Excluir lançamento</button></div>` : ''}`, 'Salvar', async () => {
+      const o = Object.assign({}, r, { colab: $('#aC', m).value, sub: $('#aT', m).value, ini: $('#aI', m).value, fim: $('#aF', m).value || $('#aI', m).value, horas: $('#aH', m).value.trim(), cid: $('#aCid', m).value.trim(), obs: $('#aO', m).value.trim() });
+      if (!o.colab) throw new Error('Escolha o colaborador.'); if (!o.ini) throw new Error('Informe a data.'); if (o.fim < o.ini) throw new Error('A data final é antes da inicial.');
+      o.dias = nDias(o.ini, o.fim); await salvarReg(o); toast('Ausência registrada'); posSalvar();
+    });
+  const info = () => { const d = nDias($('#aI', m).value, $('#aF', m).value || $('#aI', m).value), t = $('#aT', m).value; $('#aInfo', m).innerHTML = `${d > 0 ? d + ' dia(s). ' : ''}${t === 'Falta injustificada' ? 'Desconta o dia e o repouso semanal (DSR) da semana, e conta para o direito de férias (art. 130 da CLT).' : t === 'Atestado médico' ? (d > 15 ? '<b>Mais de 15 dias: a partir do 16º dia o afastamento é pelo INSS.</b>' : 'Os primeiros 15 dias são pagos pela empresa. Guarde o atestado na pasta (Atestados).') : t === 'Licença casamento (gala)' ? 'Até 3 dias consecutivos (art. 473, II da CLT).' : t === 'Licença falecimento (nojo)' ? 'Até 2 dias consecutivos (art. 473, I da CLT).' : t === 'Licença paternidade' ? '5 dias (20 se a empresa for do Empresa Cidadã).' : t === 'Licença maternidade' ? '120 dias (180 se a empresa for do Empresa Cidadã).' : ''}`; };
+  ['#aI', '#aF', '#aT'].forEach(s => $(s, m).addEventListener('change', info)); info();
+  if ($('#aDel', m)) $('#aDel', m).onclick = () => { m.remove(); confirmaExcluir(r); };
+}
+function confirmaExcluir(r) { modal('Excluir lançamento', `<p>Excluir este lançamento de <b>${h(titulo(cBy(r.colab).nome))}</b>? Isso não pode ser desfeito.</p>`, 'Excluir', async () => { await excluirReg(r.id); toast('Lançamento excluído'); posSalvar(); }, true); }
+function formFerias(r, pre) {
+  pre = pre || {}; r = r || Object.assign({ tipo: 'ferias', dias: 30, abono: 0 }, pre);
+  const m = modal(r.id ? 'Férias' : 'Programar férias', `<div class="field"><label>Colaborador</label>${colabSel('fC', r.colab)}</div>
+    <div class="field"><label>Período aquisitivo</label><select class="input" id="fP"></select></div>
+    <div class="grid3"><div class="field"><label>Início das férias</label><input class="input" type="date" id="fI" value="${h(r.ini)}"></div><div class="field"><label>Dias de gozo</label><input class="input" type="number" min="5" max="30" id="fD" value="${h(r.dias)}"></div><div class="field"><label>Abono (dias vendidos)</label><input class="input" type="number" min="0" max="10" id="fA" value="${h(r.abono || 0)}"></div></div>
+    <label class="chk"><input type="checkbox" id="f13" ${r.adiant13 ? 'checked' : ''}> Adiantar a 1ª parcela do 13º salário</label>
+    <div class="field" style="margin-top:8px"><label>Observação</label><input class="input" id="fO" value="${h(r.obs)}"></div>
+    <div id="fInfo" class="note" style="margin-top:4px"></div>
+    ${r.id ? `<div style="margin-top:12px;display:flex;gap:8px"><button class="btn sm" id="fAv">${ic('print')} Aviso de férias</button><button class="btn sm danger" id="fDel">${ic('trash')} Excluir</button></div>` : ''}`, 'Salvar', async () => {
+      const o = Object.assign({}, r, { colab: $('#fC', m).value, periodo: $('#fP', m).value, ini: $('#fI', m).value, dias: +$('#fD', m).value || 0, abono: +$('#fA', m).value || 0, adiant13: $('#f13', m).checked, obs: $('#fO', m).value.trim() });
+      if (!o.colab) throw new Error('Escolha o colaborador.'); if (!o.periodo) throw new Error('Este colaborador não tem período aquisitivo (falta a data de admissão).'); if (!o.ini) throw new Error('Informe o início das férias.');
+      if (o.dias < 5) throw new Error('Nenhum período de férias pode ter menos de 5 dias (art. 134, §1º da CLT).'); if (o.abono > 10) throw new Error('O abono é de no máximo 1/3 das férias (10 dias).');
+      const p = periodos(cBy(o.colab)).find(x => x.ini === o.periodo), usado = p ? p.gozo - (r.id && r.periodo === o.periodo ? (+r.dias || 0) + (+r.abono || 0) : 0) : 0;
+      if (p && o.dias + o.abono + usado > p.direito) throw new Error(`O saldo deste período é de ${p.direito - usado} dia(s).`);
+      const nv = await salvarReg(o); toast('Férias salvas'); posSalvar(); if (!r.id && confirm('Gerar o aviso de férias para assinatura?')) avisoFerias(nv);
+    });
+  const encher = () => { const c = cBy($('#fC', m).value), P = $('#fC', m).value ? periodos(c).filter(p => p.saldo > 0 || p.ini === r.periodo) : [];
+    $('#fP', m).innerHTML = P.length ? P.map(p => `<option value="${p.ini}" ${r.periodo === p.ini ? 'selected' : ''}>${br(p.ini)} a ${br(p.fim)} · saldo ${p.saldo} dia(s) · ${ST_PER[p.st][0]}</option>`).join('') : '<option value="">sem período disponível</option>'; info(); };
+  const info = () => { const ini = $('#fI', m).value, d = +$('#fD', m).value || 0; if (!ini) { $('#fInfo', m).innerHTML = ic('plane') + ' Informe o início para ver o retorno e os prazos.'; return; }
+    const fim = addD(ini, d - 1), w = dow(ini), avisos = [];
+    if ([1, 2].some(k => { const x = addD(ini, k); return dow(x) === 0 || feriado(x); }) || dow(ini) === 0 || feriado(ini)) avisos.push('As férias não podem começar nos 2 dias que antecedem feriado ou repouso semanal (art. 134, §3º).');
+    if (diasAte(ini) < 30) avisos.push('O aviso de férias deve ser dado com 30 dias de antecedência (art. 135).');
+    const p = periodos(cBy($('#fC', m).value)).find(x => x.ini === $('#fP', m).value); if (p && p.st === 'concessivo' && ini > p.inicioAte) avisos.push('Começando nessa data, parte das férias cai depois do prazo: pagamento em dobro (art. 137).');
+    $('#fInfo', m).innerHTML = `<div>${ic('plane')} ${DS[w]} ${br(ini)} a ${br(fim)} · retorno em <b>${br(addD(fim, 1))}</b> · pagamento até <b>${br(addD(ini, -2))}</b> (art. 145)${avisos.length ? '<br><b style="color:var(--bad)">' + avisos.join('<br>') + '</b>' : ''}</div>`; };
+  $('#fC', m).onchange = encher; ['#fI', '#fD', '#fP'].forEach(s => $(s, m).addEventListener('change', info)); encher();
+  if ($('#fAv', m)) $('#fAv', m).onclick = () => avisoFerias(r);
+  if ($('#fDel', m)) $('#fDel', m).onclick = () => { m.remove(); confirmaExcluir(r); };
+}
+async function pgSaldosFerias() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const f = { st: 'pend', q: '' };
+  acoes(`<button class="btn primary" id="nF">${ic('plane')} Programar férias</button>`); $('#nF').onclick = () => formFerias(null, {});
+  const linhas = ativos(S.colabs).map(c => { const P = periodos(c); return { c, P, ab: P.filter(p => p.st !== 'quitado'), venc: P.filter(p => p.st === 'vencida').length, saldo: P.filter(p => p.st !== 'aquisicao').reduce((s, p) => s + p.saldo, 0), atual: P.find(p => p.st === 'aquisicao') }; });
+  const nV = linhas.filter(x => x.venc).length, nC = linhas.filter(x => x.ab.some(p => p.st === 'concessivo')).length, nSem = linhas.filter(x => !ct(x.c).admissao).length;
+  v.innerHTML = `<div class="kpis"><div class="kpi w"><div class="ic">${ic('plane')}</div><div><b>${nC}</b><span>com férias a gozar</span></div></div><div class="kpi" style="--x:1"><div class="ic" style="background:var(--bad-bg);color:var(--bad)">${ic('alert')}</div><div><b>${nV}</b><span>com férias vencidas</span></div></div><div class="kpi o"><div class="ic">${ic('cal')}</div><div><b>${(S.regs || []).filter(r => r.tipo === 'ferias' && r.ini >= hoje()).length}</b><span>férias programadas</span></div></div><div class="kpi"><div class="ic">${ic('clock')}</div><div><b>${nSem}</b><span>sem data de admissão</span></div></div></div>
+  <div class="toolbar"><input class="input search" id="q" placeholder="Buscar colaborador..."><select class="input" id="st"><option value="pend">Com saldo a gozar</option><option value="venc">Só vencidas</option><option value="todos">Todos</option></select></div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Admissão</th><th>Período aquisitivo</th><th>Direito</th><th>Gozado/vendido</th><th>Saldo</th><th>Sair até</th><th>Situação</th><th>Período atual</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
+  <div class="card" style="margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b>Implantação: férias que já foram gozadas antes do sistema</b><div class="muted" style="font-size:12.5px">Para os períodos antigos não aparecerem como vencidos, quite de uma vez todos os que terminaram antes da data escolhida (fica registrado como histórico, sem aparecer no calendário nem na folha). Depois ajuste um a um na aba Férias de cada colaborador, se precisar.</div></div><label class="field" style="margin:0"><span class="muted" style="font-size:12px;font-weight:600">períodos que terminaram até</span><input class="input" type="date" id="qAte" value="${addD(hoje(), -365)}"></label><button class="btn" id="qBt" data-busy="Quitando...">${ic('check')} Quitar como gozadas</button></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">Direito conforme as faltas injustificadas lançadas (art. 130 da CLT). "Sair até" é a última data para começar as férias sem pagamento em dobro (art. 137).</div>`;
+  const draw = () => { const q = norm(f.q); let rows = '';
+    linhas.filter(x => (!q || norm(x.c.nome).includes(q)) && (f.st === 'todos' || (f.st === 'venc' ? x.venc : x.ab.some(p => p.st !== 'aquisicao')))).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo).forEach(x => {
+      const P = f.st === 'todos' ? (x.ab.filter(p => p.st !== 'aquisicao').length ? x.ab.filter(p => p.st !== 'aquisicao') : [null]) : x.ab.filter(p => p.st !== 'aquisicao' && (f.st !== 'venc' || p.st === 'vencida'));
+      P.forEach((p, i) => { rows += `<tr>${i === 0 ? `<td rowspan="${P.length}">${linkC(x.c)}</td><td rowspan="${P.length}">${br(ct(x.c).admissao)}</td>` : ''}${p ? `<td>${br(p.ini)} a ${br(p.fim)}</td><td>${p.direito}${p.faltas > 5 ? ` <small class="muted">(${p.faltas} faltas)</small>` : ''}</td><td>${p.gozo}</td><td><b>${p.saldo}</b></td><td>${br(p.inicioAte)}</td><td><span class="badge ${ST_PER[p.st][1]}">${ST_PER[p.st][0]}</span></td>` : '<td colspan="6" class="muted">nenhum período vencido em aberto</td>'}${i === 0 ? `<td rowspan="${P.length}">${x.atual ? `${x.atual.meses}/12 avos · ${x.atual.prop} dias` : '—'}</td><td rowspan="${P.length}"><button class="btn sm" data-pf="${h(x.c.id)}">${ic('plane')} Programar</button></td>` : ''}</tr>`; });
+    });
+    $('#tb').innerHTML = rows || '<tr><td colspan="10" class="empty">Ninguém com esses filtros.</td></tr>';
+    $$('[data-pf]').forEach(b => b.onclick = () => formFerias(null, { colab: b.dataset.pf })); };
+  $('#q').oninput = e => { f.q = e.target.value; draw(); }; $('#st').onchange = e => { f.st = e.target.value; draw(); };
+  $('#qBt').onclick = e => { const ate = $('#qAte').value; if (!ate) return toast('Escolha a data', true); const alvo = []; linhas.forEach(x => x.P.forEach(p => { if (p.st !== 'aquisicao' && p.saldo > 0 && p.fim <= ate) alvo.push({ c: x.c, p }); }));
+    if (!alvo.length) return toast('Nenhum período em aberto terminado até essa data.');
+    modal('Quitar férias antigas', `<p>Registrar como gozados <b>${alvo.length} período(s)</b> de ${new Set(alvo.map(a => a.c.id)).size} colaborador(es), terminados até ${br(ate)}?</p><p class="muted">Use só para férias que já foram tiradas antes do sistema. Dá para excluir depois na aba Férias de cada um.</p>`, 'Quitar', async (m, bt) => {
+      for (let i = 0; i < alvo.length; i++) { bt.innerHTML = `<span class="spin"></span> ${i + 1} de ${alvo.length}`; const { c, p } = alvo[i]; await salvarReg({ tipo: 'ferias', colab: c.id, periodo: p.ini, ini: addD(p.fim, 1), dias: p.saldo, abono: 0, historico: true, obs: 'Gozadas antes da implantação do sistema' }); }
+      toast(alvo.length + ' período(s) quitado(s)'); pgSaldosFerias(); }); };
+  draw();
+}
+async function pgLancamentos() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const f = { t: '', c: '' }, nav = mesNav(pgLancamentos);
+  acoes(nav.html + `<button class="btn" id="nF">${ic('plane')} Programar férias</button><button class="btn primary" id="nA">${ic('plus')} Registrar ausência</button>`); nav.ligar($('#hact'));
+  $('#nF').onclick = () => formFerias(null, {}); $('#nA').onclick = () => formAus(null, {});
+  const D = mesDias(S.mes), i0 = D[0], f0 = D[D.length - 1];
+  const R = (S.regs || []).filter(r => (r.tipo === 'ausencia' || r.tipo === 'ferias') && sobrepoe(iniReg(r), fimReg(r), i0, f0));
+  const tot = {}; R.forEach(r => { const k = r.tipo === 'ferias' ? 'Férias' : r.sub; tot[k] = (tot[k] || 0) + sobrepoe(iniReg(r), fimReg(r), i0, f0); });
+  v.innerHTML = `<div class="chips">${Object.entries(tot).map(([k, n]) => `<span class="badge" style="font-size:12.5px;padding:6px 11px"><i class="dot" style="background:${k === 'Férias' ? COR_FE : (AUS[k] || AUS.Outros).c}"></i>${h(k)}: <b>${n} dia(s)</b></span>`).join('') || '<span class="muted">Nenhum lançamento neste mês.</span>'}</div>
+  <div class="toolbar"><select class="input" id="ft"><option value="">Todos os tipos</option><option>Férias</option>${TIPOS_AUS.map(([t]) => `<option>${t}</option>`).join('')}</select>${colabSel('fc', '', true)}<button class="btn" id="csv">${ic('down')} Excel</button></div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Dias</th><th>Observação</th><th>Lançado por</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  let F = [];
+  const draw = () => { F = R.filter(r => (!f.t || (f.t === 'Férias' ? r.tipo === 'ferias' : r.sub === f.t)) && (!f.c || r.colab === f.c)).sort((a, b) => iniReg(a).localeCompare(iniReg(b)));
+    $('#tb').innerHTML = F.length ? F.map(r => { const t = r.tipo === 'ferias' ? 'Férias' : r.sub, cor = r.tipo === 'ferias' ? COR_FE : (AUS[r.sub] || AUS.Outros).c; return `<tr class="click" data-r="${h(r.id)}"><td>${linkC(cBy(r.colab))}</td><td><span class="badge" style="background:${cor};color:#fff;border:0">${h(t)}</span></td><td>${br(iniReg(r))}${fimReg(r) !== iniReg(r) ? ' a ' + br(fimReg(r)) : ''}</td><td>${r.tipo === 'ferias' ? r.dias + (r.abono ? ' + ' + r.abono + ' abono' : '') : (r.horas ? r.horas + ' h' : nDias(r.ini, r.fim || r.ini))}</td><td class="muted">${h(r.obs || r.cid || '')}</td><td class="muted" style="font-size:12px">${h(titulo(r.criadoPor || ''))}</td><td>${ic('right')}</td></tr>`; }).join('') : '<tr><td colspan="7" class="empty">Nenhum lançamento.</td></tr>';
+    $$('#tb tr[data-r]').forEach(tr => tr.onclick = e => { if (e.target.closest('a')) return; abrirReg(S.regs.find(x => x.id === tr.dataset.r)); }); };
+  $('#ft').onchange = e => { f.t = e.target.value; draw(); }; $('#fc').onchange = e => { f.c = e.target.value; draw(); };
+  $('#csv').onclick = () => csv('ausencias_' + S.mes, [['Colaborador', r => cBy(r.colab).nome], ['Tipo', r => r.tipo === 'ferias' ? 'Férias' : r.sub], ['Início', r => br(iniReg(r))], ['Fim', r => br(fimReg(r))], ['Dias', r => r.dias || nDias(r.ini, r.fim || r.ini)], ['Horas', r => r.horas || ''], ['CID', r => r.cid || ''], ['Observação', r => r.obs || '']], F);
+  draw();
+}
+function csv(nome, cols, R) {
+  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const t = '﻿' + [cols.map(c => esc(c[0])).join(';')].concat(R.map(r => cols.map(x => esc(x[1](r))).join(';'))).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* =========================== PONTO E ESCALAS =========================== */
+const turnoCod = c => ({ 'Abertura': 'AB', 'Intermediário': 'INT', 'Fechamento': 'FEC', 'Administrativo': 'ADM' })[ct(c).turno] || '';
+const horarioTxt = c => { const k = ct(c); return k.entrada && k.saida ? k.entrada + '–' + k.saida : (k.horario || ''); };
+async function pgEscala() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  let E; try { await tudo(); E = (await docGet('esc_' + S.mes.replace('-', '_'))) || {}; } catch (e) { return erroV(e); }
+  const fechado = (S.cfg || {}).domingoFechado !== false, nav = mesNav(pgEscala);
+  let mud = false;
+  acoes(nav.html + `<button class="btn" id="pr">${ic('print')} Imprimir</button><button class="btn primary" id="sv" data-busy="Salvando..." disabled>${ic('check')} Salvar escala</button>`); nav.ligar($('#hact'));
+  const L = ativos(S.colabs);
+  const cel = (c, d) => {
+    const x = marcaDia(c, d); if (x) return Object.assign({}, x);
+    const o = (E[c.id] || {})[d.slice(8)];
+    if (o === 'F') return { s: 'F', c: '#94a3b8', t: 'Folga (alterada)' };
+    if (o === 'T') return { s: turnoCod(c) || 'T', c: '#e0e7ff', fg: '#1e3a8a', t: 'Trabalho (alterado) ' + horarioTxt(c), conta: true };
+    if (feriado(d)) return { s: 'FR', c: '#fde68a', fg: '#7c5a00', t: feriado(d) };
+    if (fechado && dow(d) === 0) return { s: '', c: '', t: 'Loja fechada' };
+    if (folgaIdx(c) === dow(d)) return { s: 'F', c: '#cbd5e1', fg: '#334155', t: 'Folga fixa' };
+    return { s: turnoCod(c) || '•', c: '#eef2ff', fg: '#3730a3', t: 'Trabalho ' + horarioTxt(c), conta: true };
+  };
+  const rodape = D => `<tr class="totr"><td class="nm"><b>Trabalhando no dia</b></td>${D.map(d => `<td><b>${L.filter(c => (cel(c, d) || {}).conta).length || ''}</b></td>`).join('')}<td></td></tr>`;
+  const draw = () => {
+    v.innerHTML = `${!L.some(c => ct(c).folga || ct(c).turno) ? `<div class="note" style="margin-bottom:12px">${ic('clock')} Cadastre o horário, o turno e a folga fixa de cada um em <a href="#/ponto/horarios">Horários e folgas</a>: a escala do mês é montada sozinha a partir deles.</div>` : ''}
+    ${gradeHTML(L, S.mes, cel, { click: true, tot: true, sub: c => [ct(c).turno, horarioTxt(c)].filter(Boolean).join(' · ') || titulo(ct(c).cargo || ''), rodape })}
+    ${legenda([['AB', '#eef2ff', 'Abertura'], ['INT', '#eef2ff', 'Intermediário'], ['FEC', '#eef2ff', 'Fechamento'], ['ADM', '#eef2ff', 'Administrativo'], ['F', '#cbd5e1', 'Folga fixa'], ['F', '#94a3b8', 'Folga alterada'], ['FR', '#fde68a', 'Feriado']].concat(LEG_AUS.slice(0, 4)))}
+    <div class="muted" style="font-size:12px;margin-top:6px">Toque num dia para trocar: folga → trabalho → volta ao padrão. ${fechado ? 'Domingo: loja fechada.' : ''} Férias e ausências lançadas aparecem sozinhas.</div>`;
+    $$('.gr td.ck').forEach(td => td.onclick = () => { const c = cBy(td.dataset.c), d = td.dataset.d; if (marcaDia(c, d)) return abrirReg(marcaDia(c, d).r);
+      const o = (E[c.id] = E[c.id] || {}), k = d.slice(8); if (o[k]) delete o[k]; else o[k] = (cel(c, d) || {}).conta ? 'F' : 'T';
+      mud = true; SUJO = true; $('#sv').disabled = false; const y = $('.gr').scrollLeft; draw(); $('.gr').scrollLeft = y; });
+  };
+  $('#sv').onclick = e => rodar(e.currentTarget, async () => { await docPut('esc_' + S.mes.replace('-', '_'), E); mud = false; SUJO = false; e.currentTarget.disabled = true; toast('Escala salva'); });
+  $('#pr').onclick = () => imprimir('Escala de ' + mesNome(S.mes), `<style>.gr table{font-size:9px}.gr th,.gr td{min-width:20px!important;height:22px}.cel{margin:1px!important;height:18px!important;line-height:18px!important;font-size:8.5px!important}.nm{min-width:150px!important}.nm span{display:block;font-size:8px;color:#5d6b86}.sec td{background:#eef2f7;font-weight:700;text-align:left;padding:3px 6px}</style>${gradeHTML(L, S.mes, cel, { tot: true, sub: c => [ct(c).turno, horarioTxt(c)].filter(Boolean).join(' · '), rodape })}`, true);
+  draw();
+}
+async function pgOcorrPonto() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const nav = mesNav(pgOcorrPonto), f = { t: '', c: '', ab: false };
+  acoes(nav.html + `<button class="btn primary" id="nP">${ic('plus')} Nova ocorrência</button>`); nav.ligar($('#hact')); $('#nP').onclick = () => formPonto(null, {});
+  const R = (S.regs || []).filter(r => r.tipo === 'ponto' && r.data && r.data.slice(0, 7) === S.mes);
+  const soma = t => R.filter(r => r.sub === t).reduce((s, r) => s + (+r.minutos || 0), 0);
+  v.innerHTML = `<div class="kpis"><div class="kpi w"><div class="ic">${ic('clock')}</div><div><b>${minHM(soma('Atraso') + soma('Saída antecipada'))}</b><span>atrasos e saídas antecipadas</span></div></div><div class="kpi g"><div class="ic">${ic('plus')}</div><div><b>${minHM(soma('Hora extra 50%') + soma('Hora extra 100%'))}</b><span>horas extras</span></div></div><div class="kpi o"><div class="ic">${ic('alert')}</div><div><b>${R.filter(r => r.sub === 'Esquecimento de marcação').length}</b><span>esquecimentos de marcação</span></div></div><div class="kpi"><div class="ic">${ic('list')}</div><div><b>${R.filter(r => !r.tratado).length}</b><span>em aberto</span></div></div></div>
+  <div class="toolbar"><select class="input" id="ft"><option value="">Todos os tipos</option>${Object.keys(PONTO).map(t => `<option>${t}</option>`).join('')}</select>${colabSel('fc', '', true)}<label class="chk"><input type="checkbox" id="fa"> Só em aberto</label></div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Data</th><th>Colaborador</th><th>Ocorrência</th><th>Tempo</th><th>Observação</th><th>Situação</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">Atrasos e horas extras lançados aqui entram na prévia da folha do mês.</div>`;
+  const draw = () => { const F = R.filter(r => (!f.t || r.sub === f.t) && (!f.c || r.colab === f.c) && (!f.ab || !r.tratado)).sort((a, b) => b.data.localeCompare(a.data));
+    $('#tb').innerHTML = F.length ? F.map(r => `<tr class="click" data-r="${h(r.id)}"><td>${br(r.data)}<div class="muted" style="font-size:12px">${DS[dow(r.data)]}</div></td><td>${linkC(cBy(r.colab))}</td><td><span class="badge ${PONTO[r.sub] < 0 ? 'b-warn' : PONTO[r.sub] > 0 ? 'b-ok' : 'b-info'}">${h(r.sub)}</span></td><td>${r.minutos ? minHM(r.minutos) : '—'}</td><td class="muted">${h(r.obs || '')}</td><td>${r.tratado ? '<span class="badge b-ok">tratada</span>' : `<button class="btn sm" data-ok="${h(r.id)}">${ic('check')} Marcar tratada</button>`}</td><td>${ic('right')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Nenhuma ocorrência.</td></tr>';
+    $$('#tb tr[data-r]').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button')) return; formPonto(S.regs.find(x => x.id === tr.dataset.r)); });
+    $$('[data-ok]').forEach(b => b.onclick = () => rodar(b, async () => { const r = S.regs.find(x => x.id === b.dataset.ok); await salvarReg(Object.assign({}, r, { tratado: true })); pgOcorrPonto(); })); };
+  $('#ft').onchange = e => { f.t = e.target.value; draw(); }; $('#fc').onchange = e => { f.c = e.target.value; draw(); }; $('#fa').onchange = e => { f.ab = e.target.checked; draw(); };
+  draw();
+}
+function formPonto(r, pre) {
+  r = r || Object.assign({ tipo: 'ponto', sub: 'Atraso', data: hoje() }, pre);
+  const m = modal(r.id ? 'Ocorrência de ponto' : 'Nova ocorrência de ponto', `<div class="field"><label>Colaborador</label>${colabSel('pC', r.colab)}</div>
+    <div class="grid3"><div class="field"><label>Data</label><input class="input" type="date" id="pD" value="${h(r.data)}"></div><div class="field"><label>Ocorrência</label><select class="input" id="pT">${Object.keys(PONTO).map(t => `<option ${r.sub === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Tempo (h:mm)</label><input class="input" id="pM" placeholder="0:15" value="${r.minutos ? Math.floor(r.minutos / 60) + ':' + String(r.minutos % 60).padStart(2, '0') : ''}"></div></div>
+    <div class="field"><label>Observação</label><input class="input" id="pO" value="${h(r.obs)}"></div><label class="chk"><input type="checkbox" id="pK" ${r.tratado ? 'checked' : ''}> Tratada (ajustada no ponto ou conversada com o colaborador)</label>
+    ${r.id ? `<div style="margin-top:12px"><button class="btn sm danger" id="pDel">${ic('trash')} Excluir</button></div>` : ''}`, 'Salvar', async () => {
+      const o = Object.assign({}, r, { colab: $('#pC', m).value, data: $('#pD', m).value, sub: $('#pT', m).value, minutos: hm2min($('#pM', m).value), obs: $('#pO', m).value.trim(), tratado: $('#pK', m).checked });
+      if (!o.colab || !o.data) throw new Error('Escolha o colaborador e a data.'); await salvarReg(o); toast('Ocorrência salva'); posSalvar();
+    });
+  if ($('#pDel', m)) $('#pDel', m).onclick = () => { m.remove(); confirmaExcluir(r); };
+}
+async function pgHorarios() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const L = ativos(S.colabs).slice().sort((a, b) => (ct(a).setor || '').localeCompare(ct(b).setor || '') || a.nome.localeCompare(b.nome)), mud = new Set();
+  acoes(`<button class="btn primary" id="sv" data-busy="Salvando..." disabled>${ic('check')} Salvar horários</button>`);
+  const sel = (k, val, ops) => `<select class="input" data-k="${k}"><option value=""></option>${ops.map(o => `<option ${val === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  v.innerHTML = `<div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl hor"><thead><tr><th>Colaborador</th><th>Setor</th><th>Turno</th><th>Entrada</th><th>Saída</th><th>Intervalo</th><th>Folga fixa</th><th>Escala</th><th>Jornada</th></tr></thead><tbody>${L.map(c => { const k = ct(c); return `<tr data-id="${h(c.id)}"><td>${linkC(c)}</td><td>${h(titulo(k.setor || ''))}</td><td>${sel('turno', k.turno, TURNOS)}</td><td><input class="input" type="time" data-k="entrada" value="${h(k.entrada)}"></td><td><input class="input" type="time" data-k="saida" value="${h(k.saida)}"></td><td><input class="input" data-k="intervalo" placeholder="1h" value="${h(k.intervalo)}"></td><td>${sel('folga', norm(k.folga) === 'RODIZIO' ? 'Rodízio' : DIAS_SEM[folgaIdx(c)] || '', DIAS_SEM.slice(1).concat(['Domingo', 'Rodízio']))}</td><td>${sel('escala', k.escala, ['6x1', '5x2', '12x36', 'Segunda a sexta'])}</td><td>${sel('jornada', k.jornada, ['44h', '42h', '40h', '36h', '30h', '25h', '20h'])}</td></tr>`; }).join('')}</tbody></table></div></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">Esses dados montam a escala do mês e também aparecem na aba Contrato de cada colaborador.</div>`;
+  $$('tbody tr', v).forEach(tr => tr.addEventListener('change', () => { mud.add(tr.dataset.id); SUJO = true; $('#sv').disabled = false; }));
+  $('#sv').onclick = () => { $$('tbody tr', v).forEach(tr => { if (!mud.has(tr.dataset.id)) return; const c = cBy(tr.dataset.id), novo = JSON.parse(JSON.stringify(c)); novo.contrato = novo.contrato || {};
+      $$('[data-k]', tr).forEach(i => { novo.contrato[i.dataset.k] = i.value.trim(); }); if (novo.contrato.entrada && novo.contrato.saida) novo.contrato.horario = novo.contrato.entrada + ' às ' + novo.contrato.saida + (novo.contrato.intervalo ? ' (intervalo ' + novo.contrato.intervalo + ')' : '');
+      salvarColabBg(novo); });
+    toast(mud.size + ' horário(s) salvo(s)'); mud.clear(); SUJO = false; $('#sv').disabled = true; };
+}
+
+/* =========================== MEDIDAS DISCIPLINARES =========================== */
+async function pgMedidas() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  const f = { t: '', c: '', ano: hoje().slice(0, 4) };
+  acoes(`<button class="btn primary" id="nM">${ic('plus')} Nova medida</button>`); $('#nM').onclick = () => formMedida(null, {});
+  const R = (S.regs || []).filter(r => r.tipo === 'medida'), anos = [...new Set(R.map(r => (r.data || '').slice(0, 4)).concat([f.ano]))].filter(Boolean).sort().reverse();
+  v.innerHTML = `<div class="toolbar"><select class="input" id="fy">${anos.map(a => `<option>${a}</option>`).join('')}<option value="">Todos os anos</option></select><select class="input" id="ft"><option value="">Todas as medidas</option>${MEDIDAS.map(t => `<option>${t}</option>`).join('')}</select>${colabSel('fc', '', true)}</div><div id="kp"></div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Data</th><th>Colaborador</th><th>Medida</th><th>Motivo</th><th>Ciência</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  const draw = () => { const F = R.filter(r => (!f.ano || (r.data || '').startsWith(f.ano)) && (!f.t || r.sub === f.t) && (!f.c || r.colab === f.c)).sort((a, b) => b.data.localeCompare(a.data));
+    $('#kp').innerHTML = `<div class="chips">${MEDIDAS.map(t => `<span class="badge" style="font-size:12.5px;padding:6px 11px">${t}: <b>${F.filter(r => r.sub === t).length}</b></span>`).join('')}</div>`;
+    $('#tb').innerHTML = F.length ? F.map(r => `<tr class="click" data-r="${h(r.id)}"><td>${br(r.data)}</td><td>${linkC(cBy(r.colab))}</td><td><span class="badge ${r.sub === 'Suspensão' ? 'b-bad' : r.sub === 'Advertência escrita' ? 'b-warn' : 'b-info'}">${h(r.sub)}${r.sub === 'Suspensão' ? ' · ' + r.dias + ' dia(s)' : ''}</span></td><td>${h(r.motivo || '')}<div class="muted" style="font-size:12px;max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h(r.descricao || '')}</div></td><td>${r.sub === 'Advertência verbal' ? '—' : r.ciencia === 'Recusou' ? '<span class="badge b-warn">recusou (testemunhas)</span>' : r.ciencia ? '<span class="badge b-ok">assinou</span>' : '<span class="badge">pendente</span>'}</td><td style="white-space:nowrap">${r.sub !== 'Advertência verbal' ? `<button class="btn sm" data-doc="${h(r.id)}">${ic('print')} Documento</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">Nenhuma medida registrada.</td></tr>';
+    $$('#tb tr[data-r]').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button')) return; formMedida(S.regs.find(x => x.id === tr.dataset.r)); });
+    $$('[data-doc]').forEach(b => b.onclick = () => docMedida(S.regs.find(x => x.id === b.dataset.doc))); };
+  $('#fy').onchange = e => { f.ano = e.target.value; draw(); }; $('#ft').onchange = e => { f.t = e.target.value; draw(); }; $('#fc').onchange = e => { f.c = e.target.value; draw(); };
+  draw();
+}
+function formMedida(r, pre) {
+  r = r || Object.assign({ tipo: 'medida', sub: '', data: hoje(), dias: 1 }, pre);
+  const m = modal(r.id ? 'Medida disciplinar' : 'Nova medida disciplinar', `<div class="field"><label>Colaborador</label>${colabSel('mC', r.colab)}</div><div id="mSug"></div>
+    <div class="grid2"><div class="field"><label>Medida</label><select class="input" id="mT">${MEDIDAS.map(t => `<option ${r.sub === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Data da aplicação</label><input class="input" type="date" id="mD" value="${h(r.data)}"></div></div>
+    <div class="grid2" id="mSus"><div class="field"><label>Dias de suspensão</label><input class="input" type="number" min="1" max="30" id="mN" value="${h(r.dias || 1)}"></div><div class="field"><label>Início da suspensão</label><input class="input" type="date" id="mI" value="${h(r.ini || addD(r.data || hoje(), 1))}"></div></div>
+    <div class="grid2"><div class="field"><label>Motivo</label><select class="input" id="mM">${MOTIVOS.map(t => `<option ${r.motivo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Data do fato</label><input class="input" type="date" id="mF" value="${h(r.dataFato || r.data)}"></div></div>
+    <div class="field"><label>Descrição dos fatos (vai no documento)</label><textarea class="input" id="mDesc" placeholder="Descreva de forma objetiva o que aconteceu, quando e onde.">${h(r.descricao)}</textarea></div>
+    <div class="grid3"><div class="field"><label>Ciência do colaborador</label><select class="input" id="mCi"><option value="">Pendente</option><option ${r.ciencia === 'Assinou' ? 'selected' : ''}>Assinou</option><option ${r.ciencia === 'Recusou' ? 'selected' : ''}>Recusou</option></select></div><div class="field"><label>Testemunha 1</label><input class="input" id="mT1" value="${h(r.test1)}"></div><div class="field"><label>Testemunha 2</label><input class="input" id="mT2" value="${h(r.test2)}"></div></div>
+    <div class="muted" style="font-size:12px">A punição deve ser aplicada logo após o fato (imediatidade) e ser proporcional. Não se pune duas vezes pelo mesmo fato. Suspensão acima de 30 dias consecutivos configura rescisão injusta (art. 474 da CLT).</div>
+    ${r.id ? `<div style="margin-top:12px;display:flex;gap:8px"><button class="btn sm" id="mDoc">${ic('print')} Documento</button><button class="btn sm danger" id="mDel">${ic('trash')} Excluir</button></div>` : ''}`, 'Salvar', async () => {
+      const o = Object.assign({}, r, { colab: $('#mC', m).value, sub: $('#mT', m).value, data: $('#mD', m).value, motivo: $('#mM', m).value, dataFato: $('#mF', m).value, descricao: $('#mDesc', m).value.trim(), ciencia: $('#mCi', m).value, test1: $('#mT1', m).value.trim(), test2: $('#mT2', m).value.trim() });
+      if (o.sub === 'Suspensão') { o.dias = Math.max(1, +$('#mN', m).value || 1); o.ini = $('#mI', m).value; if (o.dias > 30) throw new Error('Suspensão não pode passar de 30 dias.'); if (!o.ini) throw new Error('Informe o início da suspensão.'); } else { delete o.ini; o.dias = 0; }
+      if (!o.colab) throw new Error('Escolha o colaborador.'); if (!o.descricao) throw new Error('Descreva os fatos.');
+      if (o.ciencia === 'Recusou' && (!o.test1 || !o.test2)) throw new Error('Quando o colaborador se recusa a assinar, informe duas testemunhas.');
+      const nv = await salvarReg(o); toast('Medida registrada'); posSalvar(); if (!r.id && o.sub !== 'Advertência verbal' && confirm('Gerar o documento para assinatura?')) docMedida(nv);
+    });
+  const sug = () => { const id = $('#mC', m).value; $('#mSug', m).innerHTML = id ? `<div class="note" style="margin-bottom:12px">${ic('gavel')} Histórico nos últimos 12 meses: ${regsDe(id, 'medida').filter(x => x.data >= addD(hoje(), -365) && x.id !== r.id).length} medida(s). Gradação sugerida: <b>${h(sugestaoMedida(id))}</b>. A decisão é do DP com a gestão.</div>` : ''; if (!r.id) { const s = sugestaoMedida(id); $('#mT', m).value = s.startsWith('Suspensão') ? 'Suspensão' : MEDIDAS.includes(s) ? s : 'Suspensão'; const n = s.match(/(\d+) dia/); if (n) $('#mN', m).value = n[1]; } tg(); };
+  const tg = () => { $('#mSus', m).style.display = $('#mT', m).value === 'Suspensão' ? '' : 'none'; };
+  $('#mC', m).onchange = sug; $('#mT', m).onchange = tg; sug();
+  if ($('#mDoc', m)) $('#mDoc', m).onclick = () => docMedida(r);
+  if ($('#mDel', m)) $('#mDel', m).onclick = () => { m.remove(); confirmaExcluir(r); };
+}
+async function pgHistDisc() {
+  const v = $('#view'); v.innerHTML = sk(4);
+  try { await tudo(); } catch (e) { return erroV(e); }
+  acoes(''); const lim = addD(hoje(), -365);
+  const L = S.colabs.map(c => { const M = regsDe(c.id, 'medida'); return { c, M, a: M.filter(r => r.data >= lim) }; }).filter(x => x.M.length).sort((a, b) => b.a.length - a.a.length);
+  const n = (M, t) => M.filter(r => r.sub === t).length;
+  v.innerHTML = `<div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Colaborador</th><th>Verbais</th><th>Escritas</th><th>Suspensões (dias)</th><th>Últimos 12 meses</th><th>Última</th><th>Próxima medida sugerida</th></tr></thead><tbody>${L.length ? L.map(x => `<tr><td>${linkC(x.c)}</td><td>${n(x.M, 'Advertência verbal')}</td><td>${n(x.M, 'Advertência escrita')}</td><td>${n(x.M, 'Suspensão')} (${x.M.filter(r => r.sub === 'Suspensão').reduce((s, r) => s + (+r.dias || 0), 0)})</td><td><b>${x.a.length}</b></td><td>${br(x.M.map(r => r.data).sort().pop())}</td><td><span class="badge b-warn">${h(sugestaoMedida(x.c.id))}</span></td></tr>`).join('') : '<tr><td colspan="7" class="empty">Nenhuma medida disciplinar registrada.</td></tr>'}</tbody></table></div></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">A sugestão segue a gradação verbal → escrita → suspensão, considerando os últimos 12 meses. Cada caso deve ser analisado pelo DP com a gestão.</div>`;
+}
+
+/* =========================== FOLHA =========================== */
+async function pgFolha(mesArg) {
+  if (/^\d{4}-\d{2}$/.test(mesArg || '')) S.mes = mesArg;
+  const v = $('#view'); v.innerHTML = sk(4); const chave = 'folha_' + S.mes.replace('-', '_');
+  let F; try { await tudo(); F = (await docGet(chave)) || { status: 'Aberta', linhas: {} }; } catch (e) { return erroV(e); }
+  const fechada = F.status === 'Fechada', nav = mesNav(() => { location.hash = '#/folha'; pgFolha(); });
+  acoes(nav.html + `<button class="btn" id="csvF">${ic('down')} Excel</button>${fechada ? `<span class="badge b-ok" style="padding:8px 12px">Fechada por ${h(titulo(F.por || ''))}</span>${S.user.adm ? `<button class="btn" id="reab">Reabrir</button>` : ''}` : `<button class="btn" id="svF" data-busy="Salvando...">${ic('check')} Salvar</button><button class="btn primary" id="fch" data-busy="Fechando...">${ic('shield')} Fechar competência</button>`}`); nav.ligar($('#hact'));
+  const L = S.colabs.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(c => ({ c, x: fechada && F.calc && F.calc[c.id] ? F.calc[c.id] : calcFolha(c, S.mes, F.linhas[c.id]) })).filter(o => o.x);
+  const T = k => L.reduce((s, o) => s + (+o.x[k] || 0), 0), inp = (id, k, val) => fechada ? R$(val) : `<input class="input money" data-id="${h(id)}" data-k="${k}" value="${val ? String(val).replace('.', ',') : ''}" inputmode="decimal">`;
+  v.innerHTML = `<div class="kpis"><div class="kpi"><div class="ic">${ic('users')}</div><div><b>${L.length}</b><span>colaboradores na folha</span></div></div><div class="kpi g"><div class="ic">${ic('plus')}</div><div><b>${R$(T('prov'))}</b><span>proventos estimados</span></div></div><div class="kpi o"><div class="ic">${ic('money')}</div><div><b>${R$(T('desc'))}</b><span>descontos lançados</span></div></div><div class="kpi w"><div class="ic">${ic('alert')}</div><div><b>${L.filter(o => !num(ct(o.c).salario)).length}</b><span>sem salário no cadastro</span></div></div></div>
+  <div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl folha"><thead><tr><th>Colaborador</th><th>Salário${'<br>'}(dias)</th><th>Faltas + DSR</th><th>Atrasos</th><th>HE 50%</th><th>HE 100%</th><th>Suspensão</th><th>VT 6%</th><th>Adiantamento</th><th>Outros +</th><th>Outros −</th><th>Total estimado</th><th>Observação</th></tr></thead><tbody>
+  ${L.map(({ c, x }) => `<tr><td>${linkC(c)}${x.fer ? `<span class="badge b-acc" style="margin-top:4px">${x.fer} dia(s) de férias</span>` : ''}${x.at ? ` <span class="badge b-info" style="margin-top:4px">${x.at} dia(s) de atestado</span>` : ''}</td><td>${R$(x.salario)}<div class="muted sm">${x.diasC} dias</div></td><td>${x.fi ? `${R$(x.dFaltas)}<div class="muted sm">${x.fi} falta(s) + ${x.dsr} DSR</div>` : '—'}</td><td>${x.mAtr ? `${R$(x.dAtr)}<div class="muted sm">${minHM(x.mAtr)}</div>` : '—'}</td><td>${x.mHe50 ? `${R$(x.he50)}<div class="muted sm">${minHM(x.mHe50)}</div>` : '—'}</td><td>${x.mHe100 ? `${R$(x.he100)}<div class="muted sm">${minHM(x.mHe100)}</div>` : '—'}</td><td>${x.sus ? `${R$(x.dSus)}<div class="muted sm">${x.sus} dia(s)</div>` : '—'}</td><td>${x.vt ? R$(x.vt) : '—'}</td><td>${inp(c.id, 'adiant', x.adiant)}</td><td>${inp(c.id, 'outrosP', x.outrosP)}</td><td>${inp(c.id, 'outrosD', x.outrosD)}</td><td><b>${R$(x.liq)}</b></td><td>${fechada ? h(x.obs) : `<input class="input" data-id="${h(c.id)}" data-k="obs" value="${h(x.obs)}" style="min-width:160px">`}</td></tr>`).join('')}
+  <tr class="totr"><td><b>Total</b></td><td><b>${R$(T('salario'))}</b></td><td>${R$(T('dFaltas'))}</td><td>${R$(T('dAtr'))}</td><td>${R$(T('he50'))}</td><td>${R$(T('he100'))}</td><td>${R$(T('dSus'))}</td><td>${R$(T('vt'))}</td><td>${R$(T('adiant'))}</td><td>${R$(T('outrosP'))}</td><td>${R$(T('outrosD'))}</td><td><b>${R$(T('liq'))}</b></td><td></td></tr></tbody></table></div></div>
+  <div class="note" style="margin-top:12px">${ic('money')} Prévia para conferência antes de mandar para a contabilidade. Faltas, DSR, atrasos, horas extras e suspensões vêm dos lançamentos do mês; salário-hora pela jornada (44h = 220 horas). INSS, IRRF, FGTS, reflexos de horas extras no DSR e o desconto real do VT (limitado ao custo da passagem) são calculados pela contabilidade.</div>`;
+  const ler = () => { $$('[data-k]', v).forEach(i => { const o = F.linhas[i.dataset.id] = F.linhas[i.dataset.id] || {}; o[i.dataset.k] = i.dataset.k === 'obs' ? i.value.trim() : num(i.value); }); };
+  v.addEventListener('input', () => { SUJO = true; });
+  if ($('#svF')) $('#svF').onclick = e => rodar(e.currentTarget, async () => { ler(); await docPut(chave, F); SUJO = false; toast('Prévia salva'); pgFolha(); });
+  if ($('#fch')) $('#fch').onclick = () => modal('Fechar competência', `<p>Fechar a folha de <b>${mesNome(S.mes)}</b>? Os valores ficam congelados como estão agora, mesmo que um lançamento mude depois.</p>`, 'Fechar competência', async () => {
+    ler(); F.calc = {}; L.forEach(o => { F.calc[o.c.id] = calcFolha(o.c, S.mes, F.linhas[o.c.id]); }); F.status = 'Fechada'; F.por = S.user.nome; F.em = new Date().toISOString(); await docPut(chave, F);
+    const ix = (await docGet('folhas')) || {}; ix[S.mes] = { status: 'Fechada', por: S.user.nome, em: F.em, total: L.reduce((s, o) => s + F.calc[o.c.id].liq, 0), n: L.length }; await docPut('folhas', ix); SUJO = false; toast('Competência fechada'); pgFolha(); });
+  if ($('#reab')) $('#reab').onclick = () => modal('Reabrir competência', `<p>Reabrir a folha de <b>${mesNome(S.mes)}</b>? Os valores voltam a ser recalculados pelos lançamentos.</p>`, 'Reabrir', async () => { F.status = 'Aberta'; delete F.calc; await docPut(chave, F); const ix = (await docGet('folhas')) || {}; if (ix[S.mes]) ix[S.mes].status = 'Reaberta'; await docPut('folhas', ix); toast('Competência reaberta'); pgFolha(); });
+  $('#csvF').onclick = () => csv('previa_folha_' + S.mes, [['Colaborador', o => o.c.nome], ['CPF', o => (o.c.docs || {}).cpf], ['Cargo', o => ct(o.c).cargo], ['Dias', o => o.x.diasC], ['Salário', o => o.x.salario.toFixed(2)], ['Faltas', o => o.x.fi], ['DSR perdidos', o => o.x.dsr], ['Desconto faltas+DSR', o => o.x.dFaltas.toFixed(2)], ['Atrasos (min)', o => o.x.mAtr], ['Desconto atrasos', o => o.x.dAtr.toFixed(2)], ['HE 50% (min)', o => o.x.mHe50], ['HE 50% valor', o => o.x.he50.toFixed(2)], ['HE 100% (min)', o => o.x.mHe100], ['HE 100% valor', o => o.x.he100.toFixed(2)], ['Dias suspensão', o => o.x.sus], ['Desconto suspensão', o => o.x.dSus.toFixed(2)], ['VT 6%', o => o.x.vt.toFixed(2)], ['Adiantamento', o => o.x.adiant.toFixed(2)], ['Outros proventos', o => o.x.outrosP.toFixed(2)], ['Outros descontos', o => o.x.outrosD.toFixed(2)], ['Total estimado', o => o.x.liq.toFixed(2)], ['Dias de férias', o => o.x.fer], ['Dias de atestado', o => o.x.at], ['Observação', o => o.x.obs]].map(([t, f]) => [t, o => String(f(o)).replace(/^(-?\d+)\.(\d+)$/, '$1,$2')]), L);
+}
+async function pgFechamentos() {
+  const v = $('#view'); v.innerHTML = sk(3); acoes('');
+  let ix; try { ix = (await docGet('folhas')) || {}; } catch (e) { return erroV(e); }
+  const E = Object.entries(ix).sort((a, b) => b[0].localeCompare(a[0]));
+  v.innerHTML = `<div class="card" style="padding:6px 8px"><div class="tblw"><table class="tbl"><thead><tr><th>Competência</th><th>Situação</th><th>Colaboradores</th><th>Total estimado</th><th>Fechada por</th><th></th></tr></thead><tbody>${E.length ? E.map(([m, x]) => `<tr><td style="text-transform:capitalize"><b>${mesNome(m)}</b></td><td><span class="badge ${x.status === 'Fechada' ? 'b-ok' : 'b-warn'}">${h(x.status)}</span></td><td>${x.n || '—'}</td><td>${R$(x.total)}</td><td>${h(titulo(x.por || ''))}<div class="muted" style="font-size:12px">${x.em ? new Date(x.em).toLocaleString('pt-BR').slice(0, 17) : ''}</div></td><td><a class="btn sm" href="#/folha//${m}">Abrir</a></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Nenhuma competência fechada ainda.</td></tr>'}</tbody></table></div></div>`;
+}
+
+/* =========================== CONFIGURAÇÕES =========================== */
+async function pgEmpresa() {
+  const v = $('#view'); v.innerHTML = sk(2);
+  try { await carregarCfg(); } catch (e) { return erroV(e); }
+  const E = S.cfg.empresa || {}, ro = !S.user.adm;
+  acoes(ro ? '<span class="muted">Só o administrador altera</span>' : `<button class="btn primary" id="sv" data-busy="Salvando...">${ic('check')} Salvar</button>`);
+  const fld = (k, l, ph) => `<div class="field"><label>${l}</label><input class="input" data-k="${k}" value="${h(E[k])}" placeholder="${ph || ''}" ${ro ? 'disabled' : ''}></div>`;
+  v.innerHTML = `<div class="card fsec"><h4>Dados da empresa (saem nos documentos: aviso de férias, advertência, suspensão)</h4><div class="grid2">${fld('razao', 'Razão social')}${fld('fantasia', 'Nome fantasia', 'R Center Casa & Construção')}</div><div class="grid3">${fld('cnpj', 'CNPJ')}${fld('cidade', 'Cidade/UF', 'Fortaleza/CE')}${fld('responsavel', 'Responsável que assina pela empresa')}</div>${fld('endereco', 'Endereço')}</div>
+  <div class="card fsec"><h4>Funcionamento</h4><label class="chk"><input type="checkbox" id="dom" ${S.cfg.domingoFechado !== false ? 'checked' : ''} ${ro ? 'disabled' : ''}> Loja fechada aos domingos (a escala não marca trabalho no domingo)</label></div>`;
+  if (!ro) $('#sv').onclick = e => rodar(e.currentTarget, async () => { const n = Object.assign({}, S.cfg, { empresa: {} }); $$('[data-k]', v).forEach(i => { n.empresa[i.dataset.k] = i.value.trim(); }); n.domingoFechado = $('#dom').checked; await docPut('config', n); S.cfg = n; toast('Configurações salvas'); });
+}
+async function pgFeriados() {
+  const v = $('#view'); v.innerHTML = sk(2);
+  try { await carregarCfg(); } catch (e) { return erroV(e); }
+  const F = JSON.parse(JSON.stringify(S.cfg.feriados || [])), ro = !S.user.adm, y = +hoje().slice(0, 4);
+  acoes(ro ? '' : `<button class="btn primary" id="sv" data-busy="Salvando...">${ic('check')} Salvar feriados</button>`);
+  const draw = () => {
+    const nac = Object.entries(feriados(y)).filter(([d, n]) => !F.some(x => (x.anual ? y + x.data.slice(4) : x.data) === d)).sort();
+    v.innerHTML = `<div class="cols c2"><div class="card"><div class="card-h">${ic('cal')}<div><h3>Feriados estaduais e municipais</h3><div class="sub">e pontos facultativos que a loja fecha</div></div><span class="spacer"></span>${ro ? '' : `<button class="btn sm" id="add">${ic('plus')} Adicionar</button>`}</div>
+      ${F.length ? F.map((x, i) => `<div class="dep" style="display:grid;grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center;margin-bottom:8px" data-i="${i}"><input class="input" type="date" data-k="data" value="${h(x.data)}" ${ro ? 'disabled' : ''}><input class="input" data-k="nome" value="${h(x.nome)}" placeholder="Nome do feriado" ${ro ? 'disabled' : ''}><label class="chk"><input type="checkbox" data-k="anual" ${x.anual ? 'checked' : ''} ${ro ? 'disabled' : ''}> todo ano</label>${ro ? '' : `<button class="btn ghost sm" data-rm="${i}">${ic('trash')}</button>`}</div>`).join('') : '<div class="empty">Nenhum cadastrado. Inclua os feriados do estado e do município da loja.</div>'}</div>
+      <div class="card"><div class="card-h">${ic('cal')}<h3>Nacionais de ${y} (automáticos)</h3></div>${nac.map(([d, n]) => `<div class="li"><div class="t"><b>${h(n)}</b><span>${DS[dow(d)]} · ${br(d)}</span></div></div>`).join('')}</div></div>`;
+    const ler = () => $$('[data-i]', v).forEach(r => { const x = F[+r.dataset.i]; $$('[data-k]', r).forEach(i => { x[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value.trim(); }); });
+    if (!ro) { $('#add').onclick = () => { ler(); F.push({ data: '', nome: '', anual: true }); draw(); }; $$('[data-rm]', v).forEach(b => b.onclick = () => { ler(); F.splice(+b.dataset.rm, 1); draw(); });
+      $('#sv').onclick = e => rodar(e.currentTarget, async () => { ler(); const n = Object.assign({}, S.cfg, { feriados: F.filter(x => x.data && x.nome) }); await docPut('config', n); S.cfg = n; Object.keys(FER_CACHE).forEach(k => delete FER_CACHE[k]); toast('Feriados salvos'); draw(); }); }
+  };
+  draw();
+}
+
+/* =========================== PERFIL · abas novas =========================== */
+function abaFerias(c, el) {
+  const P = periodos(c).slice().reverse(), FE = regsDe(c.id, 'ferias').sort((a, b) => b.ini.localeCompare(a.ini));
+  el.innerHTML = `<div class="card"><div class="card-h">${ic('plane')}<div><h3>Períodos aquisitivos</h3><div class="sub">direito conforme as faltas injustificadas (art. 130 da CLT)</div></div><span class="spacer"></span><button class="btn primary" id="pf">${ic('plus')} Programar férias</button></div>
+    ${P.length ? `<div class="tblw"><table class="tbl"><thead><tr><th>Período</th><th>Faltas</th><th>Direito</th><th>Gozado/vendido</th><th>Saldo</th><th>Limite p/ sair</th><th>Situação</th></tr></thead><tbody>${P.map(p => `<tr><td>${br(p.ini)} a ${br(p.fim)}</td><td>${p.faltas}</td><td>${p.st === 'aquisicao' ? `${p.meses}/12 avos (${p.prop})` : p.direito}</td><td>${p.gozo}</td><td><b>${p.st === 'aquisicao' ? '—' : p.saldo}</b></td><td>${p.st === 'aquisicao' ? br(p.limite) : br(p.inicioAte)}</td><td><span class="badge ${ST_PER[p.st][1]}">${ST_PER[p.st][0]}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Informe a data de admissão na aba Contrato.</div>'}</div>
+    <div class="card" style="margin-top:14px"><div class="card-h">${ic('cal')}<h3>Férias lançadas</h3></div>${FE.length ? FE.map(r => `<div class="li"><div class="t"><b>${r.historico ? 'Gozadas (histórico)' : br(r.ini) + ' a ' + br(fimReg(r))} · ${r.dias} dias${r.abono ? ' + ' + r.abono + ' de abono' : ''}</b><span>período ${br(r.periodo)}${r.historico ? ' · histórico (antes do sistema)' : ' · retorno ' + br(addD(fimReg(r), 1))}${r.adiant13 ? ' · com 1ª parcela do 13º' : ''}</span></div>${r.historico ? '' : `<button class="btn sm" data-av="${h(r.id)}">${ic('print')} Aviso</button>`}<button class="btn sm ghost" data-ed="${h(r.id)}">${ic('edit')}</button></div>`).join('') : '<div class="empty">Nenhuma férias lançada.</div>'}</div>`;
+  $('#pf', el).onclick = () => formFerias(null, { colab: c.id });
+  $$('[data-av]', el).forEach(b => b.onclick = () => avisoFerias(S.regs.find(x => x.id === b.dataset.av)));
+  $$('[data-ed]', el).forEach(b => b.onclick = () => formFerias(S.regs.find(x => x.id === b.dataset.ed)));
+}
+function abaOcorr(c, el) {
+  const R = regsDe(c.id).filter(r => r.tipo !== 'ferias').sort((a, b) => String(b.data || b.ini).localeCompare(String(a.data || a.ini)));
+  const tag = r => r.tipo === 'ausencia' ? `<span class="badge" style="background:${(AUS[r.sub] || AUS.Outros).c};color:#fff;border:0">${h(r.sub)}</span>` : r.tipo === 'medida' ? `<span class="badge b-bad">${h(r.sub)}${r.sub === 'Suspensão' ? ' · ' + r.dias + 'd' : ''}</span>` : `<span class="badge ${PONTO[r.sub] < 0 ? 'b-warn' : 'b-info'}">${h(r.sub)}${r.minutos ? ' · ' + minHM(r.minutos) : ''}</span>`;
+  el.innerHTML = `<div class="card"><div class="card-h">${ic('list')}<div><h3>Ocorrências</h3><div class="sub">ausências, ponto e medidas disciplinares</div></div><span class="spacer"></span><button class="btn" id="o1">${ic('cal')} Ausência</button><button class="btn" id="o2">${ic('clock')} Ponto</button><button class="btn" id="o3">${ic('gavel')} Medida</button></div>
+    ${R.length ? `<div class="tblw"><table class="tbl"><thead><tr><th>Data</th><th>Ocorrência</th><th>Detalhe</th><th></th></tr></thead><tbody>${R.map(r => `<tr class="click" data-r="${h(r.id)}"><td>${br(r.data || r.ini)}${r.fim && r.fim !== r.ini ? ' a ' + br(r.fim) : ''}</td><td>${tag(r)}</td><td class="muted">${h(r.descricao || r.obs || r.motivo || r.cid || '')}</td><td>${ic('right')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma ocorrência registrada.</div>'}</div>`;
+  $('#o1', el).onclick = () => formAus(null, { colab: c.id }); $('#o2', el).onclick = () => formPonto(null, { colab: c.id }); $('#o3', el).onclick = () => formMedida(null, { colab: c.id });
+  $$('tr[data-r]', el).forEach(tr => tr.onclick = () => abrirReg(S.regs.find(x => x.id === tr.dataset.r)));
+}
+
+/* =========================== DOCUMENTOS PARA IMPRIMIR =========================== */
+function imprimir(tit, corpo, paisagem) {
+  const E = (S.cfg || {}).empresa || {}, w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para gerar o documento', true);
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${h(tit)}</title><style>@page{size:A4 ${paisagem ? 'landscape' : 'portrait'};margin:${paisagem ? '8mm' : '18mm 20mm'}}body{font-family:Arial,sans-serif;color:#14213d;font-size:12.5px;line-height:1.6;margin:0}.bar{position:sticky;top:0;background:#14213d;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}.bar button{background:#ff6a13;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}.pg{padding:${paisagem ? '8px' : '30px'};max-width:${paisagem ? 'none' : '760px'};margin:auto}.cab{display:flex;justify-content:space-between;border-bottom:2px solid #ff6a13;padding-bottom:8px;margin-bottom:22px;font-size:11px;color:#5d6b86}.cab b{color:#0b2a6b;font-size:13px}h1{text-align:center;font-size:16px;letter-spacing:.06em;text-transform:uppercase;margin:6px 0 22px}p{text-align:justify;margin:0 0 12px}.ass{display:grid;grid-template-columns:1fr 1fr;gap:46px 40px;margin-top:58px}.ass div{border-top:1px solid #14213d;text-align:center;padding-top:4px;font-size:11.5px}table{border-collapse:collapse}.gr th,.gr td{border:1px solid #d3dbea;text-align:center}.cel{display:block;border-radius:3px;font-weight:700;color:#fff}.nm{text-align:left!important;padding:2px 5px}.nm a{color:inherit;text-decoration:none}.we{background:#f3f5fa}.totr td{background:#f6f8fc}.leg{display:none}@media print{.bar{display:none}.pg{padding:0}}</style></head><body>
+  <div class="bar"><span>${h(tit)} · use “Salvar como PDF” para guardar na pasta</span><button onclick="print()">Imprimir / PDF</button></div><div class="pg">
+  <div class="cab"><div><b>${h(E.razao || E.fantasia || 'R Center Casa & Construção')}</b><br>${E.cnpj ? 'CNPJ ' + h(E.cnpj) + ' · ' : ''}${h(E.endereco || '')}</div><div style="text-align:right">Departamento Pessoal<br>${new Date().toLocaleDateString('pt-BR')}</div></div>${corpo}</div></body></html>`);
+  w.document.close();
+}
+const extenso = d => { const x = pD(d); return x ? x.getDate() + ' de ' + MESES[x.getMonth()] + ' de ' + x.getFullYear() : '____'; };
+function avisoFerias(r) {
+  const c = cBy(r.colab), E = (S.cfg || {}).empresa || {}, fim = fimReg(r), cpf = (c.docs || {}).cpf;
+  imprimir('Aviso de férias · ' + titulo(c.nome), `<h1>Aviso de férias</h1>
+  <p>Ao(À) Sr(a). <b>${h(c.nome)}</b>${cpf ? ', CPF ' + h(cpf) : ''}${ct(c).ctps ? ', CTPS ' + h(ct(c).ctps) : ''}, ocupante do cargo de <b>${h(titulo(ct(c).cargo || ''))}</b>.</p>
+  <p>Nos termos do artigo 135 da Consolidação das Leis do Trabalho, comunicamos que V.Sa. gozará férias relativas ao período aquisitivo de <b>${br(r.periodo)}</b> a <b>${br(addD(addY(r.periodo, 1), -1))}</b>, no período de <b>${br(r.ini)}</b> a <b>${br(fim)}</b>, totalizando <b>${r.dias} (${r.dias}) dias</b> corridos, devendo retornar ao trabalho em <b>${br(addD(fim, 1))}</b>.</p>
+  ${r.abono ? `<p>Conforme requerido por V.Sa., ${r.abono} (${r.abono}) dia(s) de férias serão convertidos em abono pecuniário, nos termos do artigo 143 da CLT.</p>` : ''}
+  ${r.adiant13 ? '<p>Juntamente com a remuneração das férias, será paga a primeira parcela do 13º salário, conforme requerido.</p>' : ''}
+  <p>A remuneração das férias, acrescida do terço constitucional, será paga até <b>${br(addD(r.ini, -2))}</b>, conforme o artigo 145 da CLT.</p>
+  <p>${h(E.cidade || '')}${E.cidade ? ', ' : ''}${extenso(hoje())}.</p>
+  <div class="ass"><div>${h(E.razao || E.fantasia || 'Empregador')}${E.responsavel ? '<br>' + h(E.responsavel) : ''}</div><div>Ciente: ${h(titulo(c.nome))}<br>Data: ____/____/______</div></div>`);
+}
+function docMedida(r) {
+  const c = cBy(r.colab), E = (S.cfg || {}).empresa || {}, sus = r.sub === 'Suspensão', fim = sus ? fimReg(r) : '';
+  imprimir(r.sub + ' · ' + titulo(c.nome), `<h1>${sus ? 'Comunicado de suspensão disciplinar' : 'Advertência disciplinar'}</h1>
+  <p>Ao(À) Sr(a). <b>${h(c.nome)}</b>, ocupante do cargo de <b>${h(titulo(ct(c).cargo || ''))}</b>.</p>
+  <p>Pelo presente, comunicamos que V.Sa. está sendo ${sus ? `<b>suspenso(a)</b> de suas atividades por <b>${r.dias} (${r.dias}) dia(s)</b>, no período de <b>${br(r.ini)}</b> a <b>${br(fim)}</b>, devendo retornar ao trabalho em <b>${br(addD(fim, 1))}</b>,` : '<b>advertido(a)</b>'} em razão do seguinte fato, ocorrido em ${br(r.dataFato || r.data)}: <b>${h(r.motivo || '')}</b>.</p>
+  <p>${h(r.descricao || '').replace(/\n/g, '<br>')}</p>
+  <p>${sus ? 'Os dias de suspensão não serão remunerados, assim como o repouso semanal remunerado correspondente. ' : ''}Esclarecemos que a reincidência poderá acarretar a aplicação de penalidades mais severas, inclusive a rescisão do contrato de trabalho por justa causa, nos termos do artigo 482 da CLT.</p>
+  <p>${h(E.cidade || '')}${E.cidade ? ', ' : ''}${extenso(r.data)}.</p>
+  <div class="ass"><div>${h(E.razao || E.fantasia || 'Empregador')}${E.responsavel ? '<br>' + h(E.responsavel) : ''}</div><div>Ciente: ${h(titulo(c.nome))}<br>Data: ____/____/______</div><div>Testemunha 1${r.test1 ? ': ' + h(r.test1) : ''}</div><div>Testemunha 2${r.test2 ? ': ' + h(r.test2) : ''}</div></div>`);
+}
+
+const PAGINAS = { inicio: pgInicio, pessoas: pgLista, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
 
 /* modal */
 function modal(tit, corpo, okTxt, onOk, perigo) {
