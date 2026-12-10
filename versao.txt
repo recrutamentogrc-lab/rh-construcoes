@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.4.1 - salario com periodo; integracao com o Indeed (feed XML) e origem do candidato 2026-12-10
+versao: RH Construcoes 5.5 - Google Vagas (pagina por vaga com JobPosting), sitemap e robots 2026-12-10

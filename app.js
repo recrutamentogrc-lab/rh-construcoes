@@ -390,6 +390,7 @@ function abrirNotif() {
 const acoes = html => { const a = $('#hact'); if (a) a.innerHTML = html || ''; };
 function route() {
   if (/^#\/(denuncia|acompanhar|convite|vagas|candidatura|admissao)(\/|$)/.test(location.hash)) { rotaPublica(); return; }
+  if (NA_VAGAS()) { portalVagasPublico(new URLSearchParams(location.search).get('id') || ''); return; }
   if (!S.token || !S.user) return telaLogin();
   let [r, a, b] = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/').map(decodeURIComponent);
   r = ALIAS[r] || r;
@@ -423,7 +424,7 @@ function telaLogin(msg) {
       ${msg ? `<div class="note" style="background:var(--bad-bg);color:var(--bad);margin-bottom:14px">${h(msg)}</div>` : ''}
       <div class="field"><label>Login</label><input class="input" name="login" autocomplete="username" required></div>
       <div class="field"><label>Senha</label><input class="input" name="senha" type="password" autocomplete="current-password" required></div>
-      <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button><div class="loginlinks"><a href="#/vagas">${ic('search')} Trabalhe conosco</a><a href="#/denuncia">${ic('shield')} Canal de denúncias</a><a href="#/acompanhar">Acompanhar denúncia</a></div></form></div></div>`;
+      <button class="btn primary block" style="margin-top:6px" data-busy="Entrando...">Entrar</button><div class="loginlinks"><a href="vagas.html">${ic('search')} Trabalhe conosco</a><a href="#/denuncia">${ic('shield')} Canal de denúncias</a><a href="#/acompanhar">Acompanhar denúncia</a></div></form></div></div>`;
   $('#fLogin').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target), b = $('button', e.target); rodar(b, async () => {
     const j = await api('ccLogin', { login: fd.get('login').trim(), senha: fd.get('senha') });
     S.token = j.token; S.user = j.user; ls.set('rhc_token', j.token); ls.set('rhc_user', JSON.stringify(j.user));
@@ -1449,7 +1450,7 @@ function verDenuncia(x, atualizado) {
 
 /* =========================== páginas públicas (sem login) =========================== */
 function telaPublica(titulo_, corpo) {
-  $('#app').innerHTML = `<div class="pub"><header><a href="#/" class="pl"><img src="logo-r.png" alt=""><div><b>RH Construções</b><small>R Center Casa &amp; Construção</small></div></a><span class="spacer"></span><a class="btn sm" href="#/">Entrar no sistema</a></header><main><h1>${titulo_}</h1><div id="view">${corpo}</div></main></div>`;
+  $('#app').innerHTML = `<div class="pub"><header><a href="${location.origin}/#/" class="pl"><img src="logo-r.png" alt=""><div><b>RH Construções</b><small>R Center Casa &amp; Construção</small></div></a><span class="spacer"></span><a class="btn sm" href="${location.origin}/#/">Entrar no sistema</a></header><main><h1>${titulo_}</h1><div id="view">${corpo}</div></main></div>`;
 }
 async function rotaPublica() {
   const [r, a] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1490,7 +1491,8 @@ async function carregarRec(forcar) {
   await p;
 }
 const candsDe = id => (S.cands || []).filter(c => c.vaga === id);
-const linkVaga = id => location.origin + location.pathname + '#/vagas' + (id ? '/' + id : '');
+const linkVaga = id => location.origin + '/vagas.html' + (id ? '?id=' + encodeURIComponent(id) : '');
+const NA_VAGAS = () => /\/vagas\.html$/.test(location.pathname) && !/^#\/(candidatura|admissao|denuncia|acompanhar|convite)/.test(location.hash);
 function salvarVagaBg(v) { const i = S.vagas.findIndex(x => x.id === v.id); if (i >= 0) S.vagas[i] = v; else S.vagas.push(v); recAtualiza(); bg(async () => { const j = await api('ccVagaSalvar', { vaga: v }); const k = S.vagas.findIndex(x => x.id === j.vaga.id); if (k >= 0) S.vagas[k] = j.vaga; }, 'vaga'); }
 const recAtualiza = () => setTimeout(() => { if ($('.modal-bg') || !location.hash.startsWith('#/recrutamento')) return; const y = window.scrollY; route(); setTimeout(() => window.scrollTo(0, y), 0); }, 50);
 function salvarCandBg(c) { const i = S.cands.findIndex(x => x.id === c.id); if (i >= 0) S.cands[i] = c; else S.cands.push(c); recAtualiza(); bg(async () => { const j = await api('ccCandSalvar', { cand: c }); const k = S.cands.findIndex(x => x.id === j.cand.id); if (k >= 0) S.cands[k] = j.cand; }, 'candidato'); }
@@ -1641,7 +1643,7 @@ function formVaga(x, aprovando) {
   m.querySelector('.modal').classList.add('lg'); rteLigar(m);
   if ($('#vDel', m)) $('#vDel', m).onclick = () => { m.remove(); modal('Excluir vaga', `<p>Excluir a vaga <b>${h(x.titulo)}</b> e os <b>${candsDe(x.id).length}</b> candidato(s) dela? Para só tirar do portal, prefira “Pausada” ou “Fechada”.</p>`, 'Excluir', async () => { S.vagas = S.vagas.filter(y => y.id !== x.id); S.cands = S.cands.filter(c => c.vaga !== x.id); bg(() => api('ccVagaExcluir', { id: x.id }), 'exclusão'); toast('Vaga excluída'); if (location.hash === '#/recrutamento') recAtualiza(); else location.hash = '#/recrutamento'; }, true); };
 }
-const BASE = () => location.origin + location.pathname;
+const BASE = () => location.origin + '/';
 const linkCand = c => c.chave ? BASE() + '#/candidatura/' + c.id + '.' + c.chave : '';
 const linkAdm = c => c.chave ? BASE() + '#/admissao/' + c.id + '.' + c.chave : '';
 function msgEtapa(c, etapa) { // mensagem formal ao candidato a cada mudança de etapa
@@ -1696,20 +1698,20 @@ const DIA_PT = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDa
 async function portalVagasPublico(id) {
   try { const src = new URLSearchParams(location.search).get('source') || new URLSearchParams(location.search).get('utm_source'); if (src) sessionStorage.setItem('rhc_src', src); } catch (e) {}
   telaPublica('', sk(3)); $('.pub main h1').remove();
-  let V; try { V = (await apiPub('ccVagasPub')).vagas || []; } catch (e) { $('#view').innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+  let V, LOJA = {}; try { const jv = await apiPub('ccVagasPub'); V = jv.vagas || []; LOJA = jv.loja || {}; } catch (e) { $('#view').innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
   const x = id && V.find(y => y.id === id);
-  if (!id) {
+  if (!id) { seoVaga(null, V);
     const f = { q: '', s: '' }, setores = [...new Set(V.map(y => titulo(y.setor || '')).filter(Boolean))].sort();
     $('#view').innerHTML = `${heroVagas()}<div class="card vint"><h2>Trabalhe conosco</h2><p>A <b>R Center Casa &amp; Construção</b> é a home center do Grupo R Center, localizada no <b>Parque Santa Rosa</b>, em Fortaleza. Há mais de 40 anos, fazemos parte da história de quem constrói, reforma e cuida do próprio lar, com variedade em materiais de construção, acabamentos e utilidades, e um atendimento próximo e de confiança.</p><p>Esse crescimento é feito por pessoas. Por isso, buscamos talentos com vontade de aprender, crescer e construir essa história com a gente. Aqui você encontra oportunidade real de desenvolvimento, reconhecimento pelo seu trabalho e a estabilidade de um dos maiores grupos de varejo do Ceará.</p></div>
       <div class="toolbar" style="margin-top:16px"><input class="input search" id="pq" placeholder="Buscar vaga..."><select class="input" id="ps"><option value="">Todas as áreas</option>${setores.map(s => `<option>${h(s)}</option>`).join('')}</select><span class="badge" id="pn"></span></div><div class="vgrid" id="pl"></div>`;
     const draw = () => { const q = norm(f.q), L = V.filter(y => (!f.s || titulo(y.setor || '') === f.s) && (!q || norm(y.titulo + ' ' + y.setor).includes(q))); $('#pn').textContent = L.length + ' vaga(s)';
-      $('#pl').innerHTML = L.length ? L.map(y => `<a class="card vcard pubv" href="#/vagas/${h(y.id)}"><span class="muted" style="font-size:12px">${ic('clock')} Publicada em ${DIA_PT(y.publicadaEm)}</span><b>${h(y.titulo)}</b><div class="vmeta"><span>${ic('pin')} ${h(y.cidade || 'Fortaleza')}</span><span>${ic('home')} ${h(y.modalidade || 'Presencial')}</span>${y.setor ? `<span>${ic('folder')} ${h(titulo(y.setor))}</span>` : ''}</div>${y.salario ? `<span class="badge b-ok">${h(y.salario)}</span>` : ''}<span class="btn sm primary" style="margin-top:auto">Ver vaga e candidatar-se</span></a>`).join('') : '<div class="card empty" style="grid-column:1/-1">Nenhuma vaga aberta no momento. Volte em breve!</div>'; };
+      $('#pl').innerHTML = L.length ? L.map(y => `<a class="card vcard pubv" href="${h(linkVaga(y.id))}"><span class="muted" style="font-size:12px">${ic('clock')} Publicada em ${DIA_PT(y.publicadaEm)}</span><b>${h(y.titulo)}</b><div class="vmeta"><span>${ic('pin')} ${h(y.cidade || 'Fortaleza')}</span><span>${ic('home')} ${h(y.modalidade || 'Presencial')}</span>${y.setor ? `<span>${ic('folder')} ${h(titulo(y.setor))}</span>` : ''}</div>${y.salario ? `<span class="badge b-ok">${h(y.salario)}</span>` : ''}<span class="btn sm primary" style="margin-top:auto">Ver vaga e candidatar-se</span></a>`).join('') : '<div class="card empty" style="grid-column:1/-1">Nenhuma vaga aberta no momento. Volte em breve!</div>'; };
     $('#pq').oninput = e => { f.q = e.target.value; draw(); }; $('#ps').onchange = e => { f.s = e.target.value; draw(); }; draw(); return;
   }
-  if (!x) { $('#view').innerHTML = '<div class="card empty">Esta vaga não está mais aberta. <a href="#/vagas">Ver outras vagas</a></div>'; return; }
+  if (!x) { $('#view').innerHTML = '<div class="card empty">Esta vaga não está mais aberta. <a href="vagas.html">Ver outras vagas</a></div>'; seoVaga(null); return; }
   const sec = (t, s) => s ? `<h3 class="vsec">${t}</h3><div class="rtv">${limparHTML(s)}</div>` : '', EP = (x.etapasProc || PROC);
   const info = [['pin', x.cidade || 'Fortaleza'], ['money', x.salario], ['folder', titulo(x.setor || '')], ['list', x.contrato], ['clock', [x.jornada, x.horario].filter(Boolean).join(' · ')], ['home', x.modalidade || 'Presencial'], ['users', x.qtd > 1 ? x.qtd + ' vagas' : '']].filter(i => i[1]);
-  $('#view').innerHTML = `<p style="margin:0 0 10px"><a href="#/vagas">← todas as vagas</a></p>${heroVagas()}<a class="btn primary block vcta" href="#fCand">${ic('file')} Candidate-se agora!</a>
+  $('#view').innerHTML = `<p style="margin:0 0 10px"><a href="vagas.html">← todas as vagas</a></p>${heroVagas()}<a class="btn primary block vcta" href="#fCand">${ic('file')} Candidate-se agora!</a>
     <div class="vjob"><div class="card vinfo">${info.map(([i, t]) => `<div>${ic(i)}<b>${h(t)}</b></div>`).join('')}</div>
     <div class="card"><h2 style="margin:0 0 6px">${h(x.titulo)}</h2><span class="badge">${ic('clock')} Publicada em ${DIA_PT(x.publicadaEm)}</span>${sec('Sobre a vaga', x.descricao)}${sec('Benefícios', x.beneficios)}
       <h3 class="vsec">Etapas do processo</h3><ol class="vproc">${EP.map((p, i) => `<li><span>${i + 1}</span>Etapa ${i + 1}: ${h(p)}</li>`).join('')}</ol>${sec('Requisitos', x.requisitos)}</div></div>
@@ -1722,6 +1724,7 @@ async function portalVagasPublico(id) {
       <div class="field"><label>Currículo (opcional · PDF, Word ou foto · até 5 MB)</label><input class="input" type="file" name="cv" accept=".pdf,.doc,.docx,image/*"></div>
       <label class="chk" style="white-space:normal;align-items:flex-start"><input type="checkbox" name="lgpd" required> Autorizo o uso dos meus dados pela R Center Casa &amp; Construção somente para este e outros processos seletivos, conforme a LGPD.</label>
       <button class="btn primary block" data-busy="Enviando..." style="margin-top:10px">Enviar candidatura</button></form>`;
+  seoVaga(x, null, LOJA);
   $('.vcta').onclick = e => { e.preventDefault(); $('#fCand').scrollIntoView({ behavior: 'smooth' }); };
   $('#fCand').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); rodar($('button', e.target), async () => {
     const p = { vaga: x.id, origem: (() => { try { return sessionStorage.getItem('rhc_src') || ''; } catch (er) { return ''; } })(), cand: { nome: fd.get('nome'), telefone: fd.get('telefone'), email: fd.get('email'), nasc: fd.get('nasc'), cidade: fd.get('cidade'), bairro: fd.get('bairro'), experiencia: fd.get('experiencia'), lgpd: !!fd.get('lgpd'), respostas: (x.perguntas || []).map((q, i) => fd.get('r' + i) || '') } }, f = fd.get('cv');
@@ -1730,8 +1733,26 @@ async function portalVagasPublico(id) {
     try { if (lk) ls.set('rhc_cand_' + x.id, lk); } catch (er) {}
     $('#view').innerHTML = `<div class="card recibo" style="max-width:640px;margin:0 auto"><div class="ok">${ic('check')}</div><h2>${j.repetida ? 'Você já se candidatou a esta vaga' : 'Candidatura enviada!'}</h2><p>Obrigado pelo interesse em trabalhar na R Center Casa &amp; Construção. Avisaremos você pelo WhatsApp a cada etapa do processo.</p>
       ${lk ? `<div class="note" style="text-align:left"><b>Acompanhe o seu processo por este link (guarde-o):</b><br><a class="mono" href="${h(lk)}">${h(lk)}</a></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="btn" id="cpL">${ic('copy')} Copiar link</button><a class="btn primary" href="${h(lk)}">Acompanhar agora</a></div>` : j.repetida && ls.get('rhc_cand_' + x.id) ? `<a class="btn primary" href="${h(ls.get('rhc_cand_' + x.id))}">Acompanhar minha candidatura</a>` : ''}
-      <p><a href="#/vagas">Ver outras vagas</a></p></div>`;
+      <p><a href="vagas.html">Ver outras vagas</a></p></div>`;
     if ($('#cpL')) $('#cpL').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(lk); toast('Link copiado'); }; window.scrollTo(0, 0); }); };
+}
+function seoVaga(x, lista, loja) { // dados para o Google Vagas (JobPosting) e título da página
+  if (!NA_VAGAS()) return; let el = document.getElementById('ldjob'); if (el) el.remove();
+  const meta = (n, c) => { let m = document.querySelector(`meta[name="${n}"]`); if (!m) { m = document.createElement('meta'); m.name = n; document.head.appendChild(m); } m.content = c; };
+  let can = document.querySelector('link[rel=canonical]'); if (!can) { can = document.createElement('link'); can.rel = 'canonical'; document.head.appendChild(can); }
+  if (!x) { document.title = 'Trabalhe conosco · R Center Casa & Construção'; can.href = linkVaga(''); meta('description', 'Vagas de emprego na R Center Casa & Construção, home center do Grupo R Center no Parque Santa Rosa, em Fortaleza. Candidate-se pelo nosso portal.'); return; }
+  const tx = s => { const d = document.createElement('div'); d.innerHTML = limparHTML(s || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
+  document.title = x.titulo + ' · Vaga na R Center Casa & Construção'; can.href = linkVaga(x.id); meta('description', ('Vaga de ' + x.titulo + ' em ' + (x.cidade || 'Fortaleza') + '. ' + tx(x.descricao)).slice(0, 155));
+  const UN = { 'por hora': 'HOUR', 'por dia': 'DAY', 'por semana': 'WEEK', 'por mês': 'MONTH', 'por ano': 'YEAR' }, num = v => { const n = parseFloat(String(v || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+  const desc = ['<p><b>Sobre a vaga</b></p>' + limparHTML(x.descricao || ''), x.beneficios ? '<p><b>Benefícios</b></p>' + limparHTML(x.beneficios) : '', '<p><b>Etapas do processo</b></p><ul>' + (x.etapasProc || PROC).map((p, i) => `<li>Etapa ${i + 1}: ${h(p)}</li>`).join('') + '</ul>', x.requisitos ? '<p><b>Requisitos</b></p>' + limparHTML(x.requisitos) : ''].join('');
+  const J = { '@context': 'https://schema.org/', '@type': 'JobPosting', title: x.titulo, description: desc, identifier: { '@type': 'PropertyValue', name: 'R Center Casa & Construção', value: x.id }, datePosted: String(x.publicadaEm || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+    employmentType: /aprendiz|estágio/i.test(x.contrato || '') ? 'INTERN' : /temporário/i.test(x.contrato || '') ? 'TEMPORARY' : /meio/i.test(x.jornada || '') ? 'PART_TIME' : 'FULL_TIME',
+    hiringOrganization: { '@type': 'Organization', name: 'R Center Casa & Construção', sameAs: location.origin + '/vagas.html', logo: location.origin + '/logo-r.png' },
+    jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', streetAddress: (loja && loja.endereco || '').split(',').slice(0, 2).join(',') || 'Parque Santa Rosa', addressLocality: x.cidade || 'Fortaleza', addressRegion: 'CE', postalCode: (loja && loja.cep) || '', addressCountry: 'BR' } }, directApply: true };
+  if (x.fim) J.validThrough = x.fim + 'T23:59';
+  const a = num(x.salMin), b = num(x.salMax), u = UN[x.salPer || ''];
+  if (a && u) J.baseSalary = { '@type': 'MonetaryAmount', currency: 'BRL', value: b && b > a ? { '@type': 'QuantitativeValue', minValue: a, maxValue: b, unitText: u } : { '@type': 'QuantitativeValue', value: a, unitText: u } };
+  el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'ldjob'; el.textContent = JSON.stringify(J); document.head.appendChild(el);
 }
 const credCand = a => { const [id, chave] = String(a || '').split('.'); return { id, chave }; };
 async function candidaturaPublica(a) {
@@ -2001,6 +2022,7 @@ function modal(tit, corpo, okTxt, onOk, perigo) {
 /* início */
 (async () => {
   if (/^#\/(denuncia|acompanhar|convite|vagas|candidatura|admissao)(\/|$)/.test(location.hash)) return rotaPublica();
+  if (NA_VAGAS()) return portalVagasPublico(new URLSearchParams(location.search).get('id') || '');
   if (!S.token) return telaLogin();
   if (ls.get('rhc_mini')) document.body.classList.add('mini2');
   let u = null; try { u = JSON.parse(ls.get('rhc_user') || 'null'); } catch (e) {}
