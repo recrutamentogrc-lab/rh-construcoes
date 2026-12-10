@@ -378,3 +378,4 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 .mhead .gsearch+.hact{margin-left:0}
 @media(max-width:1200px){.gsearch{width:220px}.gsearch kbd{display:none}}
 @media(max-width:900px){.gsearch{order:5;width:100%;margin-left:0}}
+.ckl{display:flex;flex-wrap:wrap;gap:6px 16px}.ckp{flex-direction:column;flex-wrap:nowrap;max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:8px 10px;gap:4px}

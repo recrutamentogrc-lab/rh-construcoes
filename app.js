@@ -364,7 +364,7 @@ const itens = k => (S.itens || []).filter(x => x.k === k);
 function notificacoes() {
   const N = [], me = String(S.user.login).toLowerCase(), hj = hoje(), A = ativos(S.colabs || []);
   itens('chamado').forEach(x => { if (x.status === 'Concluído' && x.dono !== me) return; const ult = (x.msgs || []).slice(-1)[0]; if (x.atualizadoPor && norm(x.atualizadoPor) !== norm(S.user.nome)) N.push({ id: 'ch' + x.id + x.atualizadoEm, i: 'chat', t: (GER() || x.dono === me) ? `Chamado “${x.titulo}”: ${x.status || 'Aberto'}` : `Chamado de ${titulo(x.donoNome)}: ${x.titulo}`, s: ult ? titulo(ult.por) + ': ' + ult.t : x.tipo, h: '#/solicitacoes', em: x.atualizadoEm }); });
-  itens('aviso').forEach(x => { if (x.ate && x.ate < hj) return; N.push({ id: 'av' + x.id + x.atualizadoEm, i: 'bell', t: 'Aviso: ' + x.titulo, s: titulo(x.donoNome), h: '#/solicitacoes/avisos', em: x.atualizadoEm }); });
+  itens('aviso').forEach(x => { if ((x.ate && x.ate < hj) || !avisoMeu(x)) return; N.push({ id: 'av' + x.id + x.atualizadoEm, i: 'bell', t: 'Aviso: ' + x.titulo, s: titulo(x.donoNome), h: '#/solicitacoes/avisos', em: x.atualizadoEm }); });
   itens('lembrete').forEach(x => { if (!x.feito && x.data && x.data <= hj) N.push({ id: 'lb' + x.id + x.data, i: 'clock', t: 'Lembrete: ' + x.titulo, s: x.data < hj ? 'desde ' + br(x.data) : 'hoje' + (x.hora ? ' às ' + x.hora : ''), h: '#/inicio', em: x.data + 'T00:00' }); });
   A.forEach(c => { const n = (c.pessoal || {}).nasc; if (n && n.slice(5) === hj.slice(5)) N.push({ id: 'an' + c.id + hj, i: 'cake', t: 'Aniversário hoje: ' + titulo(c.nome), s: 'faz ' + (+hj.slice(0, 4) - +n.slice(0, 4)) + ' anos', h: '#/colaborador/' + c.id, em: hj });
     const a = ct(c).admissao; if (a && a.slice(5) === hj.slice(5) && a < hj) N.push({ id: 'tc' + c.id + hj, i: 'home', t: titulo(c.nome) + ' completa ' + (+hj.slice(0, 4) - +a.slice(0, 4)) + ' ano(s) de casa', s: 'hoje', h: '#/colaborador/' + c.id, em: hj });
@@ -450,7 +450,7 @@ async function pgInicio() {
   const fer = []; if (!G) A.forEach(c => periodos(c).forEach(p => { if (p.st === 'vencida' || (p.st === 'concessivo' && diasAte(p.inicioAte) <= 90)) fer.push({ c, p }); })); fer.sort((a, b) => a.p.inicioAte.localeCompare(b.p.inicioAte));
   const prox = (S.regs || []).filter(r => r.tipo === 'ferias' && !r.historico && r.ini > hj && diasAte(r.ini) <= 45).sort((a, b) => a.ini.localeCompare(b.ini));
   const inc = G ? [] : A.filter(c => completo(c) < 100);
-  const avisos = itens('aviso').filter(x => !x.ate || x.ate >= hj).sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
+  const avisos = itens('aviso').filter(x => (!x.ate || x.ate >= hj) && avisoVejo(x)).sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
   const lemb = itens('lembrete').sort((a, b) => (!!a.feito - !!b.feito) || String(a.data || '9').localeCompare(String(b.data || '9')));
   const chs = itens('chamado').filter(x => x.status !== 'Concluído').sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)));
   const li = (c, dir, sub) => `<a class="li" href="#/colaborador/${encodeURIComponent(c.id)}">${avt(c.nome, 'c:' + c.id)}<div class="t"><b>${h(titulo(c.nome))}</b><span>${sub}</span></div>${dir}</a>`;
@@ -812,12 +812,19 @@ function verChamado(x) {
     });
   if ($('#rDel', m)) $('#rDel', m).onclick = () => { m.remove(); modal('Excluir chamado', `<p>Excluir o chamado <b>${h(x.titulo)}</b>?</p>`, 'Excluir', async () => { await excluirItem(x.id); toast('Chamado excluído'); route(); }, true); };
 }
+/* público do aviso: todos, setores ou pessoas */
+function avisoMeu(x) { const pa = x.para; if (!pa || pa.tipo === 'todos' || x.dono === String(S.user.login).toLowerCase()) return true;
+  const eu0 = (S.colabs || []).find(c => c.id === S.user.colab) || (S.colabs || []).find(c => norm(c.nome) === norm(S.user.nome));
+  if (pa.tipo === 'pessoas') return !!eu0 && (pa.pessoas || []).includes(eu0.id);
+  const se = (pa.setores || []).map(norm); return (!!eu0 && se.includes(norm(ct(eu0).setor))) || meusSetores().map(norm).some(x2 => se.includes(x2)); }
+const avisoVejo = x => pode('avisos', 2) || avisoMeu(x);
+const avisoPara = x => { const pa = x.para; if (!pa || pa.tipo === 'todos') return 'Para todos'; if (pa.tipo === 'setores') return 'Setor: ' + (pa.setores || []).map(titulo).join(', '); const n = (pa.pessoas || []).length; return n === 1 ? 'Para ' + titulo(cBy(pa.pessoas[0]).nome).split(' ').slice(0, 2).join(' ') : 'Para ' + n + ' pessoas'; };
 async function pgAvisos() {
   const v = $('#view'); v.innerHTML = sk(3);
   try { await tudo(); } catch (e) { return erroV(e); }
   acoes(!pode('avisos', 2) ? '' : `<button class="btn primary" id="nAv">${ic('plus')} Novo aviso</button>`); if ($('#nAv')) $('#nAv').onclick = () => formAviso(null);
-  const hj = hoje(), L = itens('aviso').sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
-  v.innerHTML = L.length ? `<div class="mural">${L.map(x => `<div class="card aviso2 ${x.fixo ? 'fixo' : ''} ${x.ate && x.ate < hj ? 'exp' : ''}" data-av="${h(x.id)}"><div class="card-h">${avt(x.donoNome, 'u:' + x.dono)}<div><b>${h(titulo(x.donoNome))}</b><div class="sub">${new Date(x.criadoEm).toLocaleDateString('pt-BR')}${x.ate ? ' · até ' + br(x.ate) : ''}${x.ate && x.ate < hj ? ' · encerrado' : ''}</div></div><span class="spacer"></span>${x.fixo ? `<span class="badge b-acc">${ic('pin')} fixado</span>` : ''}</div><h3>${h(x.titulo)}</h3><p>${h(x.texto || '').replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<div class="card empty">Nenhum aviso publicado ainda.</div>';
+  const hj = hoje(), L = itens('aviso').filter(avisoVejo).sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
+  v.innerHTML = L.length ? `<div class="mural">${L.map(x => `<div class="card aviso2 ${x.fixo ? 'fixo' : ''} ${x.ate && x.ate < hj ? 'exp' : ''}" data-av="${h(x.id)}"><div class="card-h">${avt(x.donoNome, 'u:' + x.dono)}<div><b>${h(titulo(x.donoNome))}</b><div class="sub">${new Date(x.criadoEm).toLocaleDateString('pt-BR')}${x.ate ? ' · até ' + br(x.ate) : ''}${x.ate && x.ate < hj ? ' · encerrado' : ''}</div><span class="badge ${x.para && x.para.tipo !== 'todos' ? 'b-info' : ''}" style="margin-top:4px">${ic('users')} ${h(avisoPara(x))}</span></div><span class="spacer"></span>${x.fixo ? `<span class="badge b-acc">${ic('pin')} fixado</span>` : ''}</div><h3>${h(x.titulo)}</h3><p>${h(x.texto || '').replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<div class="card empty">Nenhum aviso publicado ainda.</div>';
   $$('[data-av]').forEach(d => d.onclick = () => verAviso(L.find(x => x.id === d.dataset.av)));
 }
 function verAviso(x) {
@@ -828,10 +835,16 @@ function formAviso(x) {
   x = x || { k: 'aviso', fixo: false };
   const m = modal(x.id ? 'Editar aviso' : 'Novo aviso', `<div class="field"><label>Título</label><input class="input" id="aT" value="${h(x.titulo)}"></div><div class="field"><label>Texto</label><textarea class="input" id="aX" rows="6">${h(x.texto)}</textarea></div>
     <div class="grid2"><div class="field"><label>Mostrar até (opcional)</label><input class="input" type="date" id="aA" value="${h(x.ate)}"></div><label class="chk" style="margin-top:22px"><input type="checkbox" id="aF" ${x.fixo ? 'checked' : ''}> Fixar no topo</label></div>
-    <div class="muted" style="font-size:12px">O aviso aparece no Início de todos que acessam o sistema, inclusive a gerência.</div>${x.id ? `<div style="margin-top:12px"><button class="btn sm danger" id="aDel">${ic('trash')} Excluir aviso</button></div>` : ''}`, x.id ? 'Salvar' : 'Publicar', async () => {
-      const o = Object.assign({}, x, { titulo: $('#aT', m).value.trim(), texto: $('#aX', m).value.trim(), ate: $('#aA', m).value, fixo: $('#aF', m).checked });
-      if (!o.titulo) throw new Error('Escreva o título.'); await salvarItem(o); toast('Aviso publicado'); route();
+    <div class="field"><label>Para quem</label><div class="seg3" id="aPt">${[['todos', 'Todo mundo'], ['setores', 'Setores'], ['pessoas', 'Pessoas']].map(([k, t]) => `<button type="button" data-v="${k}" class="${((x.para || {}).tipo || 'todos') === k ? 'on n2' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="field" id="aSe"><label>Setores</label><div class="ckl">${[...new Set((S.colabs || []).map(c => ct(c).setor).filter(Boolean))].sort().map(st => `<label class="chk"><input type="checkbox" value="${h(st)}" ${((x.para || {}).setores || []).includes(st) ? 'checked' : ''}> ${h(titulo(st))}</label>`).join('')}</div></div>
+    <div class="field" id="aPe"><label>Pessoas</label><input class="input" id="aPq" placeholder="Filtrar pelo nome..." style="margin-bottom:6px"><div class="ckl ckp">${ativos(S.colabs || []).slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(c => `<label class="chk" data-n="${h(norm(c.nome))}"><input type="checkbox" value="${h(c.id)}" ${((x.para || {}).pessoas || []).includes(c.id) ? 'checked' : ''}> ${h(titulo(c.nome))} <small class="muted">${h(titulo(ct(c).setor || ''))}</small></label>`).join('')}</div></div>
+    <div class="muted" style="font-size:12px" id="aInf"></div>${x.id ? `<div style="margin-top:12px"><button class="btn sm danger" id="aDel">${ic('trash')} Excluir aviso</button></div>` : ''}`, x.id ? 'Salvar' : 'Publicar', async () => {
+      const tp = $('#aPt .on', m).dataset.v, o = Object.assign({}, x, { titulo: $('#aT', m).value.trim(), texto: $('#aX', m).value.trim(), ate: $('#aA', m).value, fixo: $('#aF', m).checked, para: { tipo: tp, setores: tp === 'setores' ? $$('#aSe input:checked', m).map(i => i.value) : [], pessoas: tp === 'pessoas' ? $$('#aPe input:checked', m).map(i => i.value) : [] } });
+      if (!o.titulo) throw new Error('Escreva o título.'); if (tp === 'setores' && !o.para.setores.length) throw new Error('Escolha pelo menos um setor.'); if (tp === 'pessoas' && !o.para.pessoas.length) throw new Error('Escolha pelo menos uma pessoa.'); await salvarItem(o); toast('Aviso publicado'); route();
     });
+  const pt = () => { const v2 = $('#aPt .on', m).dataset.v; $('#aSe', m).style.display = v2 === 'setores' ? '' : 'none'; $('#aPe', m).style.display = v2 === 'pessoas' ? '' : 'none'; $('#aInf', m).textContent = v2 === 'todos' ? 'O aviso aparece no Início de todos que acessam o sistema, inclusive a gerência e o portal do colaborador.' : v2 === 'setores' ? 'Aparece só para quem é dos setores marcados e para o líder desses setores.' : 'Aparece só para as pessoas marcadas (no portal do colaborador).'; };
+  $$('#aPt button', m).forEach(b => b.onclick = () => { $$('#aPt button', m).forEach(y => y.className = ''); b.className = 'on n2'; pt(); }); pt();
+  $('#aPq', m).oninput = e => { const q2 = norm(e.target.value); $$('#aPe label[data-n]', m).forEach(l => { l.style.display = !q2 || l.dataset.n.includes(q2) ? '' : 'none'; }); };
   if ($('#aDel', m)) $('#aDel', m).onclick = () => { m.remove(); modal('Excluir aviso', `<p>Excluir o aviso <b>${h(x.titulo)}</b>?</p>`, 'Excluir', async () => { await excluirItem(x.id); toast('Aviso excluído'); route(); }, true); };
 }
 
@@ -2153,7 +2166,7 @@ async function pgInicioColab() {
   const c = eu(); if (!c) return semCadastro(); acoes('');
   const hj = hoje(), ano = +hj.slice(0, 4), P = periodos(c), ab = P.filter(p => p.st !== 'aquisicao' && p.saldo > 0), atual = P.find(p => p.st === 'aquisicao');
   const prox = regsDe(c.id, 'ferias').filter(r => !r.historico && fimReg(r) >= hj).sort((a, b) => a.ini.localeCompare(b.ini))[0];
-  const semana = Array.from({ length: 7 }, (_, i) => addD(hj, i)), avisos = itens('aviso').filter(x => !x.ate || x.ate >= hj).sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
+  const semana = Array.from({ length: 7 }, (_, i) => addD(hj, i)), avisos = itens('aviso').filter(x => (!x.ate || x.ate >= hj) && avisoVejo(x)).sort((a, b) => (!!b.fixo - !!a.fixo) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
   const chs = itens('chamado').sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm))), lemb = itens('lembrete').filter(x => !x.feito);
   const cel = []; ativos(S.colabs).forEach(x => { const n = (x.pessoal || {}).nasc; if (!n) return; let d = ano + n.slice(4); if (d < hj) d = (ano + 1) + n.slice(4); const k = diasAte(d); if (k <= 15) cel.push({ x, d, k }); }); cel.sort((a, b) => a.k - b.k);
   const card = (i, t, corpo, extra) => `<div class="card hc"><div class="card-h"><span class="hi">${ic(i)}</span><h3>${t}</h3><span class="spacer"></span>${extra || ''}</div><div class="hb">${corpo}</div></div>`;
