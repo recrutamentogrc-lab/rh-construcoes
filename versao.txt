@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.7 - central de relatorios (pessoas, ausencias, atestados, faltas, absenteismo, ferias, movimentacao, experiencia, medidas, ponto) 2026-12-10
+versao: RH Construcoes 5.7.1 - marcar ferias antigas como ja tiradas (individual e em lote) 2026-12-10

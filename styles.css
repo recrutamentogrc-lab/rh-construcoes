@@ -364,3 +364,4 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 .relk{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}.relk .card{padding:12px 14px}.relk b{display:block;font-size:22px}.relk span{font-size:12px;color:var(--muted)}
 @media(max-width:900px){.relw{grid-template-columns:1fr}.reln{position:static;display:flex;flex-wrap:wrap;gap:4px}.reln h5{width:100%}.reln button{width:auto}}
 @media print{.reln,.relf{display:none!important}.relw{display:block}}
+.selbar{position:sticky;top:76px;z-index:12;display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;box-shadow:0 10px 30px rgba(16,24,40,.2)}.selbar .btn:not(.primary){background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
