@@ -329,3 +329,13 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 .agd{background:#fff;border:1px solid var(--border);border-radius:14px;padding:8px;min-height:240px}.agd.hj{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-bg)}
 .agh{display:flex;align-items:baseline;gap:6px;padding:2px 4px 8px;border-bottom:1px solid var(--border);margin-bottom:8px}.agh span{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase}.agh b{font-size:18px}.agd.hj .agh b{color:var(--acc)}
 .agc{border-left:4px solid var(--mc);background:color-mix(in srgb,var(--mc) 8%,#fff);border-radius:9px;padding:7px 8px;margin-bottom:6px;cursor:pointer;font-size:12px}.agc:hover{filter:brightness(.97)}.agc b{display:block;font-size:12.5px}.agc span{color:#3a4662}.agc em{display:inline-block;margin-top:4px;font-style:normal;font-size:10.5px}
+
+/* v5.3: banner com a equipe */
+.vhero{padding:0 0 0 38px;min-height:260px;align-items:stretch}.vhero .vht{padding:28px 0;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1}
+.vhero .vlogo{width:120px;max-width:none;margin-bottom:10px;background:none;padding:0}
+.vhero .veq{width:auto;max-width:56%;height:300px;object-fit:contain;object-position:bottom;align-self:flex-end;margin:-20px 10px 0 0;position:relative;z-index:1;background:none;padding:0;border-radius:0}
+.vint p+p{margin-top:8px}
+@media(max-width:860px){.vhero{padding:0 0 0 20px;min-height:200px}.vhero .vlogo{width:80px}.vhero .veq{height:190px;max-width:55%}}
+@media(max-width:520px){.vhero{flex-direction:column;padding:0 18px}.vhero .vht{padding:20px 0 4px}.vhero .veq{max-width:100%;height:200px;align-self:center;margin:0}}
+@media(min-width:861px){.vhero h1{white-space:nowrap;font-size:44px}.vhero .veq{height:330px;margin-top:-10px}.vhero{min-height:310px}}
+@media(min-width:861px){.vhero .vht{flex:1;min-width:0}.vhero h1{font-size:36px}.vhero .veq{flex:none;max-width:none;height:320px;margin:-12px 6px 0 0}}
