@@ -1623,7 +1623,7 @@ function formVaga(x, aprovando) {
       salvarVagaBg(o); toast(o.status === 'Publicada' ? 'Vaga publicada no portal' : 'Vaga salva'); route();
     });
   m.querySelector('.modal').classList.add('lg'); rteLigar(m);
-  if ($('#vDel', m)) $('#vDel', m).onclick = () => { m.remove(); modal('Excluir vaga', `<p>Excluir a vaga <b>${h(x.titulo)}</b> e os <b>${candsDe(x.id).length}</b> candidato(s) dela? Para só tirar do portal, prefira “Pausada” ou “Fechada”.</p>`, 'Excluir', async () => { S.vagas = S.vagas.filter(y => y.id !== x.id); S.cands = S.cands.filter(c => c.vaga !== x.id); bg(() => api('ccVagaExcluir', { id: x.id }), 'exclusão'); toast('Vaga excluída'); location.hash = '#/recrutamento'; }, true); };
+  if ($('#vDel', m)) $('#vDel', m).onclick = () => { m.remove(); modal('Excluir vaga', `<p>Excluir a vaga <b>${h(x.titulo)}</b> e os <b>${candsDe(x.id).length}</b> candidato(s) dela? Para só tirar do portal, prefira “Pausada” ou “Fechada”.</p>`, 'Excluir', async () => { S.vagas = S.vagas.filter(y => y.id !== x.id); S.cands = S.cands.filter(c => c.vaga !== x.id); bg(() => api('ccVagaExcluir', { id: x.id }), 'exclusão'); toast('Vaga excluída'); if (location.hash === '#/recrutamento') recAtualiza(); else location.hash = '#/recrutamento'; }, true); };
 }
 const BASE = () => location.origin + location.pathname;
 const linkCand = c => c.chave ? BASE() + '#/candidatura/' + c.id + '.' + c.chave : '';
