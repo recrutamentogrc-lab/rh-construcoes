@@ -339,3 +339,4 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:520px){.vhero{flex-direction:column;padding:0 18px}.vhero .vht{padding:20px 0 4px}.vhero .veq{max-width:100%;height:200px;align-self:center;margin:0}}
 @media(min-width:861px){.vhero h1{white-space:nowrap;font-size:44px}.vhero .veq{height:330px;margin-top:-10px}.vhero{min-height:310px}}
 @media(min-width:861px){.vhero .vht{flex:1;min-width:0}.vhero h1{font-size:36px}.vhero .veq{flex:none;max-width:none;height:320px;margin:-12px 6px 0 0}}
+.indlogo{font-weight:900;font-style:italic;color:#2557a7;font-size:20px;letter-spacing:-.04em;margin-right:4px}
