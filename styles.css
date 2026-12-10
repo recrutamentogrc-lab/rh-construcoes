@@ -355,3 +355,12 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:700px){.lid{grid-template-columns:1fr}}
 .nota.ng{background:#fff7ed;border-radius:8px;padding:8px}
 @media print{.gantt{overflow:visible}}
+/* ===== v5.7: central de relatórios ===== */
+.relw{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+.reln{padding:10px;position:sticky;top:84px}.reln h5{margin:12px 8px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.reln h5:first-child{margin-top:4px}
+.reln button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:9px;font-weight:600;font-size:13px;color:#3a4662;cursor:pointer}.reln button:hover{background:var(--surface2);color:var(--navy)}.reln button.on{background:var(--navy);color:#fff}
+.relh{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}.relh h2{margin:0;font-size:19px}.relh p{margin:4px 0 0;color:var(--muted);font-size:13px}.relh .badge{margin-left:auto;white-space:nowrap}
+.relf{flex-wrap:wrap}.relf .input{width:auto;min-width:150px}
+.relk{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}.relk .card{padding:12px 14px}.relk b{display:block;font-size:22px}.relk span{font-size:12px;color:var(--muted)}
+@media(max-width:900px){.relw{grid-template-columns:1fr}.reln{position:static;display:flex;flex-wrap:wrap;gap:4px}.reln h5{width:100%}.reln button{width:auto}}
+@media print{.reln,.relf{display:none!important}.relw{display:block}}
