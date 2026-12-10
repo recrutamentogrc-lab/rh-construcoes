@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.1 - editor de texto nas vagas, portal no estilo GRC, etapas do processo, acompanhamento do candidato e pre-admissao com documentos 2026-12-10
+versao: RH Construcoes 5.2 - ficha do candidato (perfil, curriculo, entrevistas, avaliacao, comunicacoes, atividade) e agenda de entrevistas online/presenciais 2026-12-10
