@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.5 - Google Vagas (pagina por vaga com JobPosting), sitemap e robots 2026-12-10
+versao: RH Construcoes 5.6 - lideres de setor, solicitacoes de ferias/ausencias com aprovacao, ferias lancadas (linha do tempo), parecer do gestor no recrutamento 2026-12-10
