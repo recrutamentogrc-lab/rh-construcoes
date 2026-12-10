@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.0 - recrutamento (vagas, candidatos, portal de vagas), chamados DP/RH, menu recolhivel 2026-12-09
+versao: RH Construcoes 5.1 - editor de texto nas vagas, portal no estilo GRC, etapas do processo, acompanhamento do candidato e pre-admissao com documentos 2026-12-10
