@@ -318,9 +318,9 @@ function shell(mod, sub) {
       <nav class="nav2">${MODS.filter(modPode).map(grupo).join('')}</nav>
       <div class="me2"><button class="avbtn" id="me">${avt(S.user.nome, 'u:' + S.user.login)}<div><b>${h(titulo(S.user.nome).split(' ').slice(0, 2).join(' '))}</b><small>${S.user.dono ? 'Dono do sistema' : h(PERFIS[S.user.perfil] || '')}</small></div>${ic('right')}</button><div id="sync" class="sync"></div></div></aside>
     <div class="scrim" id="scrim"></div>
-    <div class="wrap"><header class="mhead"><button class="btn ghost hamb" id="hamb">${ic('list')}</button><div class="ttl">${tab ? `<small>${M.t}</small>` : ''}<h1>${tab ? tab[1] : M.t}</h1></div>${tabs.length > 1 ? `<nav class="mtabs2">${tabs.map(([k, t]) => `<a href="#/${M.k}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}<div class="hact" id="hact"></div><button class="bell" id="bell" title="Notificações">${ic('bell')}<em id="bellN"></em></button></header>
+    <div class="wrap"><header class="mhead"><button class="btn ghost hamb" id="hamb">${ic('list')}</button><div class="ttl">${tab ? `<small>${M.t}</small>` : ''}<h1>${tab ? tab[1] : M.t}</h1></div>${tabs.length > 1 ? `<nav class="mtabs2">${tabs.map(([k, t]) => `<a href="#/${M.k}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}${COL() || !pode('pessoas', 1) ? '' : `<div class="gsearch" id="gsw">${ic('search')}<input id="gq" placeholder="Buscar pessoa..." autocomplete="off" spellcheck="false"><kbd>Ctrl K</kbd><div class="gres" id="gres"></div></div>`}<div class="hact" id="hact"></div><button class="bell" id="bell" title="Notificações">${ic('bell')}<em id="bellN"></em></button></header>
     <main class="main" id="view"></main></div></div>`;
-  pendUI(); notifUI();
+  pendUI(); notifUI(); buscaGlobal();
   $$('.gh').forEach(a => a.onclick = e => { if (document.body.classList.contains('mini2') && innerWidth > 900) return; const k = a.dataset.gk, g = a.closest('.grp'); if (!abasDe(MODS.find(m => m.k === k)).length) return; if (k === mod) { e.preventDefault(); g.classList.toggle('open'); } aberto[k] = g.classList.contains('open') || k !== mod; ls.set('rhc_menu', JSON.stringify(aberto)); });
   $('#recolhe').onclick = () => { const on = !document.body.classList.contains('mini2'); document.body.classList.toggle('mini2', on); ls.set('rhc_mini', on ? '1' : ''); };
   const side = $('#side'); $('#hamb').onclick = () => document.body.classList.toggle('menu-on'); $('#scrim').onclick = () => document.body.classList.remove('menu-on');
@@ -2040,6 +2040,27 @@ function cardLideres(el) { // Configurações › Usuários: quem é líder de q
   }).catch(() => {});
 }
 
+/* ---------- busca rápida no topo (pessoas, candidatos e vagas) ---------- */
+function buscaGlobal() {
+  const q = $('#gq'); if (!q) return; const box = $('#gres'); let sel = 0, itensR = [];
+  const fechar = () => { box.classList.remove('on'); sel = 0; };
+  const draw = () => { const t = norm(q.value), dig = q.value.replace(/\D/g, ''); if (!t) { fechar(); return; }
+    const C = (S.colabs || []).filter(c => visAus(c) && (norm(c.nome).includes(t) || norm([ct(c).cargo, ct(c).setor, ct(c).matricula].join(' ')).includes(t) || (dig.length >= 4 && String((c.docs || {}).cpf || '').replace(/\D/g, '').includes(dig)))).sort((a, b) => (a.situacao === 'Desligado') - (b.situacao === 'Desligado') || (norm(a.nome).startsWith(t) ? 0 : 1) - (norm(b.nome).startsWith(t) ? 0 : 1) || a.nome.localeCompare(b.nome)).slice(0, 8);
+    const K = pode('recrutamento', 2) ? (S.cands || []).filter(c => norm(c.nome).includes(t) || (dig.length >= 4 && String(c.telefone || '').replace(/\D/g, '').includes(dig))).slice(0, 4) : [];
+    const V = pode('recrutamento', 1) ? (S.vagas || []).filter(v => norm(v.titulo).includes(t)).slice(0, 3) : [];
+    itensR = C.map(c => ['#/colaborador/' + c.id, `${avt(c.nome, 'c:' + c.id)}<div><b>${h(titulo(c.nome))}</b><span>${h(titulo([ct(c).cargo, ct(c).setor].filter(Boolean).join(' · ')))}</span></div>${c.situacao && c.situacao !== 'Ativo' ? sitBadge(c.situacao) : ''}`])
+      .concat(K.map(c => ['#/recrutamento/candidato/' + c.id, `<i class="gi">${ic('search')}</i><div><b>${h(titulo(c.nome))}</b><span>Candidato · ${h(c.etapa || '')} · ${h(((S.vagas || []).find(v => v.id === c.vaga) || {}).titulo || '')}</span></div>`]))
+      .concat(V.map(v => ['#/recrutamento/vaga/' + v.id, `<i class="gi">${ic('folder')}</i><div><b>${h(v.titulo)}</b><span>Vaga · ${h(v.status)}</span></div>`]));
+    box.innerHTML = itensR.length ? itensR.map(([hr, x], i) => `<a href="${hr}" class="${i === sel ? 'on' : ''}" data-i="${i}">${x}</a>`).join('') : '<div class="vz" style="padding:14px">Ninguém encontrado.</div>';
+    box.classList.add('on'); $$('a', box).forEach(a => a.onmouseenter = () => { sel = +a.dataset.i; $$('a', box).forEach(y => y.classList.toggle('on', y === a)); }); };
+  q.oninput = () => { sel = 0; draw(); };
+  q.onfocus = () => { if (q.value) draw(); };
+  q.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!itensR.length) return; sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + itensR.length) % itensR.length; $$('a', box).forEach((a, i) => a.classList.toggle('on', i === sel)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (itensR[sel]) { location.hash = itensR[sel][0]; q.value = ''; fechar(); q.blur(); } } else if (e.key === 'Escape') { q.value = ''; fechar(); q.blur(); } };
+  box.onclick = e => { if (e.target.closest('a')) { q.value = ''; fechar(); } };
+}
+document.addEventListener('click', e => { const b = $('#gres'); if (b && !e.target.closest('#gsw')) b.classList.remove('on'); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && $('#gq')) { e.preventDefault(); $('#gq').focus(); $('#gq').select(); } });
 /* =========================== CENTRAL DE RELATÓRIOS =========================== */
 const REL_GRUPOS = [['Pessoas', ['painel', 'nominal', 'contatos', 'aniversarios', 'pendencias']], ['Ausências', ['ausencias', 'atestados', 'faltas', 'absenteismo']], ['Férias', ['ferias', 'feriasvenc']], ['Movimentação', ['movimentacao', 'experiencia']], ['Disciplina e ponto', ['medidas', 'ponto']]];
 const nomeCol = ['Colaborador', r => titulo(r.c.nome), 'c'], setorCol = ['Setor', r => titulo(ct(r.c).setor || '')], cargoCol = ['Cargo', r => titulo(ct(r.c).cargo || '')];

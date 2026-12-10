@@ -365,3 +365,16 @@ a{color:var(--navy2)}button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:900px){.relw{grid-template-columns:1fr}.reln{position:static;display:flex;flex-wrap:wrap;gap:4px}.reln h5{width:100%}.reln button{width:auto}}
 @media print{.reln,.relf{display:none!important}.relw{display:block}}
 .selbar{position:sticky;top:76px;z-index:12;display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;box-shadow:0 10px 30px rgba(16,24,40,.2)}.selbar .btn:not(.primary){background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
+/* ===== v5.8: busca rápida no topo ===== */
+.gsearch{position:relative;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--border2);border-radius:12px;padding:0 10px;height:40px;width:300px;margin-left:auto}
+.gsearch:focus-within{border-color:var(--navy);box-shadow:0 0 0 3px rgba(23,45,104,.1)}
+.gsearch>.i{width:18px;height:18px;color:var(--muted);flex:none}.gsearch input{border:0;outline:0;flex:1;min-width:0;font:inherit;font-size:14px;background:none}
+.gsearch kbd{font:600 10.5px Inter,sans-serif;color:var(--muted);border:1px solid var(--border2);border-radius:6px;padding:2px 5px;white-space:nowrap}
+.gsearch:focus-within kbd{display:none}
+.gres{display:none;position:absolute;top:46px;left:0;right:0;min-width:320px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 24px 60px rgba(16,24,40,.2);z-index:80;padding:6px;max-height:70vh;overflow:auto}.gres.on{display:block}
+.gres a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;text-decoration:none;color:var(--text)}.gres a.on{background:var(--surface2)}
+.gres a .av{width:34px;height:34px;font-size:12px;flex:none}.gres a>div{flex:1;min-width:0}.gres a b{display:block;font-size:13.5px}.gres a span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gres .gi{width:34px;height:34px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;flex:none;color:var(--navy)}.gres .gi .i{width:16px;height:16px}
+.mhead .gsearch+.hact{margin-left:0}
+@media(max-width:1200px){.gsearch{width:220px}.gsearch kbd{display:none}}
+@media(max-width:900px){.gsearch{order:5;width:100%;margin-left:0}}

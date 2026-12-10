@@ -1,1 +1,1 @@
-versao: RH Construcoes 5.7.1 - marcar ferias antigas como ja tiradas (individual e em lote) 2026-12-10
+versao: RH Construcoes 5.8 - busca rapida no topo (Ctrl K) 2026-12-10
