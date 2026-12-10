@@ -1491,8 +1491,9 @@ async function carregarRec(forcar) {
 }
 const candsDe = id => (S.cands || []).filter(c => c.vaga === id);
 const linkVaga = id => location.origin + location.pathname + '#/vagas' + (id ? '/' + id : '');
-function salvarVagaBg(v) { const i = S.vagas.findIndex(x => x.id === v.id); if (i >= 0) S.vagas[i] = v; else S.vagas.push(v); bg(async () => { const j = await api('ccVagaSalvar', { vaga: v }); const k = S.vagas.findIndex(x => x.id === j.vaga.id); if (k >= 0) S.vagas[k] = j.vaga; }, 'vaga'); }
-function salvarCandBg(c) { const i = S.cands.findIndex(x => x.id === c.id); if (i >= 0) S.cands[i] = c; else S.cands.push(c); bg(async () => { const j = await api('ccCandSalvar', { cand: c }); const k = S.cands.findIndex(x => x.id === j.cand.id); if (k >= 0) S.cands[k] = j.cand; }, 'candidato'); }
+function salvarVagaBg(v) { const i = S.vagas.findIndex(x => x.id === v.id); if (i >= 0) S.vagas[i] = v; else S.vagas.push(v); recAtualiza(); bg(async () => { const j = await api('ccVagaSalvar', { vaga: v }); const k = S.vagas.findIndex(x => x.id === j.vaga.id); if (k >= 0) S.vagas[k] = j.vaga; }, 'vaga'); }
+const recAtualiza = () => setTimeout(() => { if ($('.modal-bg') || !location.hash.startsWith('#/recrutamento')) return; const y = window.scrollY; route(); setTimeout(() => window.scrollTo(0, y), 0); }, 50);
+function salvarCandBg(c) { const i = S.cands.findIndex(x => x.id === c.id); if (i >= 0) S.cands[i] = c; else S.cands.push(c); recAtualiza(); bg(async () => { const j = await api('ccCandSalvar', { cand: c }); const k = S.cands.findIndex(x => x.id === j.cand.id); if (k >= 0) S.cands[k] = j.cand; }, 'candidato'); }
 async function pgVagas() {
   const v = $('#view'); if (!S.vagas) v.innerHTML = sk(3);
   try { await tudo(); await carregarRec(); } catch (e) { return erroV(e); }
