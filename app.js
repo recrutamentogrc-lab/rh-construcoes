@@ -102,12 +102,13 @@ async function sincronizar() { // tudo numa ida só ao servidor
   if (SYNC_P) return SYNC_P;
   SYNC_P = (async () => {
     try {
-      const j = await api('ccTudo'); if (PEND) return false; // não atropela o que está sendo salvo
+      const session6=S.token, j = await api('ccTudo'); if (session6!==S.token || PEND) return false; // não atropela o que está sendo salvo
       const antes = JSON.stringify([S.colabs, S.regs, S.cfg, S.itens]), o = {}; (j.fotos || []).forEach(x => { o[x.id] = x.f; });
       const fm = JSON.stringify(o) !== JSON.stringify(S.fotos);
       S.colabs = j.colabs || []; S.regs = j.regs || []; S.cfg = j.cfg || {}; S.itens = j.itens || []; S.fotos = o; ls.set('rhc_fotos', JSON.stringify(o));
       Object.keys(FER_CACHE).forEach(k => delete FER_CACHE[k]); S.em = S.emR = SYNC_EM = Date.now(); cacheGravar();
       if (pode('ponto', 1) && !COL()) ['esc_', 'folha_'].forEach(k => { const c = k + S.mes.replace('-', '_'); if (!(c in DOCS)) docGet(c).catch(() => {}); }); // já deixa a escala e a folha do mês prontas
+      R6.synced(); notifUI();
       return fm || antes !== JSON.stringify([S.colabs, S.regs, S.cfg, S.itens]);
     } finally { SYNC_P = null; }
   })();
@@ -270,10 +271,10 @@ function calcFolha(c, m, man) { // prévia para conferência — INSS, IRRF, FGT
 /* ---------- telas ---------- */
 const PERFIS = { ADMIN: 'Administrador', DP: 'Departamento Pessoal', GERENCIA: 'Gerência', COLAB: 'Colaborador (portal)' };
 /* base de permissões: 0 = sem acesso · 1 = ver · 2 = ver e editar (Configurações → Perfis e permissões) */
-const PERM_MODS = [['inicio', 'Início e notificações'], ['solicitacoes', 'Chamados (2 = atender todos; 1 = só os próprios)'], ['avisos', 'Mural de avisos (publicar)'], ['pessoas', 'Pessoas: diretório, organograma e cadastros'], ['sensiveis', 'Dados sensíveis (CPF, salário, banco, endereço)'], ['documentos', 'Documentos e pastas'], ['ausencias', 'Ausências e férias'], ['ponto', 'Ponto e escalas'], ['disciplinar', 'Medidas disciplinares'], ['folha', 'Folha de pagamento'], ['config', 'Configurações da empresa e feriados'], ['acessos', 'Usuários, acessos e convites'], ['denuncias', 'Canal de denúncias (ver e tratar)'], ['recrutamento', 'Recrutamento: vagas e candidatos (1 = ver e requisitar vagas)']];
+const PERM_MODS = [['tarefas','Tarefas (2 = vê todas; 1 = só as suas)'], ['salarios','Cargos e salários'], ['inicio', 'Início e notificações'], ['solicitacoes', 'Chamados (2 = atender todos; 1 = só os próprios)'], ['avisos', 'Mural de avisos (publicar)'], ['pessoas', 'Pessoas: diretório, organograma e cadastros'], ['sensiveis', 'Dados sensíveis (CPF, salário, banco, endereço)'], ['documentos', 'Documentos e pastas'], ['ausencias', 'Ausências e férias'], ['ponto', 'Ponto e escalas'], ['disciplinar', 'Medidas disciplinares'], ['folha', 'Folha de pagamento'], ['config', 'Configurações da empresa e feriados'], ['acessos', 'Usuários, acessos e convites'], ['denuncias', 'Canal de denúncias (ver e tratar)'], ['recrutamento', 'Recrutamento: vagas e candidatos (1 = ver e requisitar vagas)']];
 const PERM_DEF = {
-  DP: { inicio: 2, solicitacoes: 2, avisos: 2, pessoas: 2, sensiveis: 2, documentos: 2, ausencias: 2, ponto: 2, disciplinar: 2, folha: 2, config: 2, acessos: 0, denuncias: 0, recrutamento: 2 },
-  GERENCIA: { inicio: 1, solicitacoes: 1, avisos: 0, pessoas: 1, sensiveis: 0, documentos: 0, ausencias: 1, ponto: 1, disciplinar: 0, folha: 0, config: 0, acessos: 0, denuncias: 0, recrutamento: 1 }
+  DP: { tarefas: 2, salarios: 2, inicio: 2, solicitacoes: 2, avisos: 2, pessoas: 2, sensiveis: 2, documentos: 2, ausencias: 2, ponto: 2, disciplinar: 2, folha: 2, config: 2, acessos: 0, denuncias: 0, recrutamento: 2 },
+  GERENCIA: { tarefas: 1, salarios: 0, inicio: 1, solicitacoes: 1, avisos: 0, pessoas: 1, sensiveis: 0, documentos: 0, ausencias: 1, ponto: 1, disciplinar: 0, folha: 0, config: 0, acessos: 0, denuncias: 0, recrutamento: 1 }
 };
 const PORTAL_DEF = { meusDados: 1, meusDocs: 1, minhasFerias: 1, minhasOcorr: 1, minhaEscala: 1, chamados: 1, denuncias: 1 };
 const PORTAL_ITENS = [['meusDados', 'Ver os próprios dados cadastrais'], ['meusDocs', 'Ver e baixar os próprios documentos da pasta'], ['minhasFerias', 'Ver férias (períodos, saldo e programação)'], ['minhasOcorr', 'Ver as próprias ocorrências (faltas, atestados, ponto, medidas)'], ['minhaEscala', 'Ver a própria escala do mês'], ['chamados', 'Abrir chamados ao DP'], ['denuncias', 'Canal de denúncias']];
@@ -293,6 +294,8 @@ const MODS = [
   { k: 'inicio', t: 'Início', i: 'home', pm: 'inicio', c: 1 },
   { k: 'meu', t: 'Meu espaço', i: 'users', c: 1, so: 'c', tabs: [['', 'Meus dados', 0, 0, 'meusDados'], ['documentos', 'Meus documentos', 0, 0, 'meusDocs'], ['ferias', 'Minhas férias', 0, 0, 'minhasFerias'], ['ocorrencias', 'Minhas ocorrências', 0, 0, 'minhasOcorr'], ['escala', 'Minha escala', 0, 0, 'minhaEscala']] },
   { k: 'solicitacoes', t: 'Solicitações', i: 'chat', pm: 'solicitacoes', c: 1, tabs: [['', 'Chamados ao DP e RH', 0, 0, 'chamados'], ['avisos', 'Mural de avisos', 0, 0, 1]] },
+  { k:'tarefas', t:'Tarefas', i:'check', pm:'tarefas', tabs:[['','Minhas tarefas'],['quadro','Quadro'],['equipe','Todas as tarefas',2]] },
+  { k:'salarios', t:'Cargos e salários', i:'money', pm:'salarios', tabs:[['','Painel salarial'],['remuneracao','Salários e remuneração'],['cargos','Cargos e níveis'],['tabela','Tabela salarial'],['reajustes','Reajustes e simulação']] },
   { k: 'recrutamento', t: 'Recrutamento', i: 'search', pm: 'recrutamento', tabs: [['', 'Vagas'], ['candidatos', 'Candidatos', 2], ['agenda', 'Agenda', 2], ['portal', 'Portal de vagas', 2]] },
   { k: 'pessoas', t: 'Pessoas', i: 'users', pm: 'pessoas', tabs: [['', 'Diretório'], ['organograma', 'Organograma'], ['relatorios', 'Relatórios'], ['administracao', 'Administração de acessos', 0, 'acessos']] },
   { k: 'documentos', t: 'Documentos', i: 'folder', pm: 'documentos', tabs: [['', 'Documentos dos colaboradores'], ['pendencias', 'Pendências']] },
@@ -305,7 +308,7 @@ const MODS = [
 ];
 // aba: [chave, título, -, permissão própria (ou 'x' = qualquer um que veja o módulo), item do portal do colaborador]
 const tabPode = (M, t) => COL() ? (M.c && t[4] !== undefined && (t[4] === 1 || portal(t[4]))) : (t[3] === 'x' ? true : t[3] ? pode(t[3], t[2] || 1) : pode(M.pm, t[2] || 1));
-const modPode = M => COL() ? !!(M.c && (M.k === 'inicio' || abasDe(M).length)) : M.so === 'c' ? false : M.k === 'denuncias' ? true : (pode(M.pm, 1) || abasDe(M).length > 0 && (M.tabs || []).some(t => t[3] && t[3] !== 'x' && pode(t[3], 1)));
+const modPode = M => M.k==='salarios' ? pode('salarios',1)&&SENS() : COL() ? !!(M.c && (M.k === 'inicio' || abasDe(M).length)) : M.so === 'c' ? false : M.k === 'denuncias' ? true : (pode(M.pm, 1) || abasDe(M).length > 0 && (M.tabs || []).some(t => t[3] && t[3] !== 'x' && pode(t[3], 1)));
 const ALIAS = { painel: 'inicio', colaboradores: 'pessoas', acessos: 'config' };
 const abasDe = M => (M.tabs || []).filter(t => tabPode(M, t));
 function shell(mod, sub) {
@@ -320,7 +323,7 @@ function shell(mod, sub) {
     <div class="scrim" id="scrim"></div>
     <div class="wrap"><header class="mhead"><button class="btn ghost hamb" id="hamb">${ic('list')}</button><div class="ttl">${tab ? `<small>${M.t}</small>` : ''}<h1>${tab ? tab[1] : M.t}</h1></div>${tabs.length > 1 ? `<nav class="mtabs2">${tabs.map(([k, t]) => `<a href="#/${M.k}${k ? '/' + k : ''}" class="${(sub || '') === k ? 'on' : ''}">${t}</a>`).join('')}</nav>` : ''}${COL() || !pode('pessoas', 1) ? '' : `<div class="gsearch" id="gsw">${ic('search')}<input id="gq" placeholder="Buscar pessoa..." autocomplete="off" spellcheck="false"><kbd>Ctrl K</kbd><div class="gres" id="gres"></div></div>`}<div class="hact" id="hact"></div><button class="bell" id="bell" title="Notificações">${ic('bell')}<em id="bellN"></em></button></header>
     <main class="main" id="view"></main></div></div>`;
-  pendUI(); notifUI(); buscaGlobal();
+  pendUI(); notifUI(); R6.schedule(); buscaGlobal();
   $$('.gh').forEach(a => a.onclick = e => { if (document.body.classList.contains('mini2') && innerWidth > 900) return; const k = a.dataset.gk, g = a.closest('.grp'); if (!abasDe(MODS.find(m => m.k === k)).length) return; if (k === mod) { e.preventDefault(); g.classList.toggle('open'); } aberto[k] = g.classList.contains('open') || k !== mod; ls.set('rhc_menu', JSON.stringify(aberto)); });
   $('#recolhe').onclick = () => { const on = !document.body.classList.contains('mini2'); document.body.classList.toggle('mini2', on); ls.set('rhc_mini', on ? '1' : ''); };
   const side = $('#side'); $('#hamb').onclick = () => document.body.classList.toggle('menu-on'); $('#scrim').onclick = () => document.body.classList.remove('menu-on');
@@ -353,9 +356,17 @@ function fotoEscolher(id, pronto) {
 /* avisos, lembretes e chamados */
 let ITENS_EM = 0;
 async function carregarItens(forcar) { await tudo(forcar); return S.itens; }
+let taskQueue=Promise.resolve();
 async function salvarItem(x) {
   x = Object.assign({}, x); const me = String(S.user.login).toLowerCase(); if (!x.id) { x.id = novoId(); x.dono = me; x.donoNome = S.user.nome; x.criadoEm = new Date().toISOString(); }
   x.atualizadoEm = new Date().toISOString(); x.atualizadoPor = S.user.nome; S.itens = (S.itens || []).filter(y => y.id !== x.id).concat([x]); cacheGravar(); notifUI();
+  if(x.k==='tarefa'){
+    const prev=taskQueue, token=S.token;
+    taskQueue=bg(async()=>{await prev;if(token!==S.token)return;
+      const j=await api('ccItemSalvar',{item:x});
+      if(token===S.token&&PEND<=1&&j.itens){S.itens=j.itens;notifUI()}
+    },'tarefa');return S.itens;
+  }
   bg(async () => { const j = await api('ccItemSalvar', { item: x }); if (PEND <= 1) { S.itens = j.itens || S.itens; notifUI(); } }, x.k); return S.itens;
 }
 async function excluirItem(id) { S.itens = (S.itens || []).filter(y => y.id !== id); cacheGravar(); notifUI(); bg(() => api('ccItemExcluir', { id }), 'exclusão'); }
@@ -364,18 +375,19 @@ const itens = k => (S.itens || []).filter(x => x.k === k);
 function notificacoes() {
   const N = [], me = String(S.user.login).toLowerCase(), hj = hoje(), A = ativos(S.colabs || []);
   itens('chamado').forEach(x => { if (x.status === 'Concluído' && x.dono !== me) return; const ult = (x.msgs || []).slice(-1)[0]; if (x.atualizadoPor && norm(x.atualizadoPor) !== norm(S.user.nome)) N.push({ id: 'ch' + x.id + x.atualizadoEm, i: 'chat', t: (GER() || x.dono === me) ? `Chamado “${x.titulo}”: ${x.status || 'Aberto'}` : `Chamado de ${titulo(x.donoNome)}: ${x.titulo}`, s: ult ? titulo(ult.por) + ': ' + ult.t : x.tipo, h: '#/solicitacoes', em: x.atualizadoEm }); });
-  itens('aviso').forEach(x => { if ((x.ate && x.ate < hj) || !avisoMeu(x)) return; N.push({ id: 'av' + x.id + x.atualizadoEm, i: 'bell', t: 'Aviso: ' + x.titulo, s: titulo(x.donoNome), h: '#/solicitacoes/avisos', em: x.atualizadoEm }); });
-  itens('lembrete').forEach(x => { if (!x.feito && x.data && x.data <= hj) N.push({ id: 'lb' + x.id + x.data, i: 'clock', t: 'Lembrete: ' + x.titulo, s: x.data < hj ? 'desde ' + br(x.data) : 'hoje' + (x.hora ? ' às ' + x.hora : ''), h: '#/inicio', em: x.data + 'T00:00' }); });
+  itens('aviso').forEach(x => { if ((x.ate && x.ate < hj) || !avisoMeu(x)) return; N.push({ silent: (x.atualizadoPor ? norm(x.atualizadoPor)===norm(S.user.nome) : x.dono===me), id: 'av' + x.id + x.atualizadoEm, i: 'bell', t: 'Aviso: ' + x.titulo, s: titulo(x.donoNome), h: '#/solicitacoes/avisos', em: x.atualizadoEm }); });
+  itens('lembrete').forEach(x => { if (!x.feito && x.data && x.data <= hj) N.push({ silent: (x.atualizadoPor ? norm(x.atualizadoPor)===norm(S.user.nome) : x.dono===me), id: 'lb' + x.id + x.data, i: 'clock', t: 'Lembrete: ' + x.titulo, s: x.data < hj ? 'desde ' + br(x.data) : 'hoje' + (x.hora ? ' às ' + x.hora : ''), h: '#/inicio', em: x.data + 'T00:00' }); });
   A.forEach(c => { const n = (c.pessoal || {}).nasc; if (n && n.slice(5) === hj.slice(5)) N.push({ id: 'an' + c.id + hj, i: 'cake', t: 'Aniversário hoje: ' + titulo(c.nome), s: 'faz ' + (+hj.slice(0, 4) - +n.slice(0, 4)) + ' anos', h: '#/colaborador/' + c.id, em: hj });
     const a = ct(c).admissao; if (a && a.slice(5) === hj.slice(5) && a < hj) N.push({ id: 'tc' + c.id + hj, i: 'home', t: titulo(c.nome) + ' completa ' + (+hj.slice(0, 4) - +a.slice(0, 4)) + ' ano(s) de casa', s: 'hoje', h: '#/colaborador/' + c.id, em: hj });
     const e = experiencia(c); if (e && pode('pessoas', 2)) [['1º período da experiência', e.v1], ['Fim da experiência', e.v2]].forEach(([t, d]) => { const k = diasAte(d); if (k != null && k >= 0 && k <= 5) N.push({ id: 'ex' + c.id + d, i: 'clock', t: t + ': ' + titulo(c.nome), s: k === 0 ? 'vence hoje' : 'vence em ' + k + ' dia(s) · ' + br(d), h: '#/colaborador/' + c.id, em: d }); }); });
-  itens('solic').forEach(x => { if (pode('ausencias', 2) && x.status === 'Pendente') N.push({ id: 'so' + x.id, i: 'plane', t: 'Solicitação de ' + (x.tipo === 'Férias' ? 'férias' : String(x.sub || 'ausência').toLowerCase()) + ': ' + titulo(cBy(x.colab).nome), s: 'pedida por ' + titulo(x.donoNome || '') + ' · ' + br(x.ini), h: '#/ausencias/solicitacoes', em: x.criadoEm }); else if (x.dono === me && x.status !== 'Pendente' && x.decisao) N.push({ id: 'sd' + x.id + x.status, i: x.status === 'Aprovada' ? 'check' : 'bad', t: x.tipo + ' de ' + titulo(cBy(x.colab).nome) + ': ' + x.status.toLowerCase(), s: (x.decisao.obs || 'por ' + titulo(x.decisao.por)), h: '#/ausencias/solicitacoes', em: x.decisao.em }); });
+  itens('solic').forEach(x => { if (pode('ausencias', 2) && x.status === 'Pendente') N.push({ silent: (x.atualizadoPor ? norm(x.atualizadoPor)===norm(S.user.nome) : x.dono===me), id: 'so' + x.id, i: 'plane', t: 'Solicitação de ' + (x.tipo === 'Férias' ? 'férias' : String(x.sub || 'ausência').toLowerCase()) + ': ' + titulo(cBy(x.colab).nome), s: 'pedida por ' + titulo(x.donoNome || '') + ' · ' + br(x.ini), h: '#/ausencias/solicitacoes', em: x.criadoEm }); else if (x.dono === me && x.status !== 'Pendente' && x.decisao) N.push({ silent: (x.atualizadoPor ? norm(x.atualizadoPor)===norm(S.user.nome) : x.dono===me), id: 'sd' + x.id + x.status, i: x.status === 'Aprovada' ? 'check' : 'bad', t: x.tipo + ' de ' + titulo(cBy(x.colab).nome) + ': ' + x.status.toLowerCase(), s: (x.decisao.obs || 'por ' + titulo(x.decisao.por)), h: '#/ausencias/solicitacoes', em: x.decisao.em }); });
   if (pode('recrutamento', 2)) todasEnt().forEach(e => { if (e.data === hj && ['Agendada', 'Confirmada'].includes(e.status)) N.push({ id: 'en' + e.id + e.data + e.ini, i: 'cal', t: 'Entrevista hoje às ' + e.ini + ': ' + titulo(e._c.nome), s: e.tipo + ' · ' + e.modo, h: '#/recrutamento/agenda', em: hj + 'T' + e.ini }); });
+  R6.notes(N);
   const lidas = JSON.parse(ls.get('rhc_lidas_' + me) || '{}');
   return N.map(x => Object.assign(x, { nova: !lidas[x.id] })).sort((a, b) => (b.nova - a.nova) || String(b.em).localeCompare(String(a.em)));
 }
 function notifUI() {
-  const b = $('#bellN'); if (!b || !S.colabs) return; const n = notificacoes().filter(x => x.nova).length; b.textContent = n > 9 ? '9+' : n || ''; b.style.display = n ? '' : 'none';
+  const b = $('#bellN'); if (!b || !S.colabs) return; const ns6=notificacoes(); R6.alerts(ns6); const n = ns6.filter(x => x.nova).length; b.textContent = n > 9 ? '9+' : n || ''; b.style.display = n ? '' : 'none';
   const c = $('#cntCh'); if (c) { const ab = itens('chamado').filter(x => x.status !== 'Concluído').length; c.textContent = ab || ''; c.style.display = ab ? '' : 'none'; }
 }
 function abrirNotif() {
@@ -383,6 +395,7 @@ function abrirNotif() {
   const N = notificacoes(), me = String(S.user.login).toLowerCase(), p = document.createElement('div'); p.className = 'npop';
   p.innerHTML = `<div class="nh"><b>Notificações</b><span class="spacer"></span>${N.some(x => x.nova) ? '<a href="#" data-l>marcar todas como lidas</a>' : ''}</div><div class="nl">${N.length ? N.slice(0, 40).map(x => `<a href="${x.h}" class="${x.nova ? 'nova' : ''}" data-id="${h(x.id)}"><span class="ni">${ic(x.i)}</span><div><b>${h(x.t)}</b><small>${h(x.s || '')}</small></div></a>`).join('') : '<div class="empty">Nada por aqui.</div>'}</div>`;
   document.body.appendChild(p);
+  R6.controls(p);
   const marca = ids => { const l = JSON.parse(ls.get('rhc_lidas_' + me) || '{}'); ids.forEach(i => { l[i] = 1; }); ls.set('rhc_lidas_' + me, JSON.stringify(l)); notifUI(); };
   $$('.nl a', p).forEach(a => a.onclick = () => { marca([a.dataset.id]); p.remove(); });
   const l = $('[data-l]', p); if (l) l.onclick = e => { e.preventDefault(); marca(N.map(x => x.id)); p.remove(); };
@@ -432,7 +445,7 @@ function telaLogin(msg) {
     route(); if (S.user.trocar) trocarSenha(true);
   }); };
 }
-function sair(expirou) { if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); ls.del('rhc_user'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
+function sair(expirou) { R6.reset(); if (S.token && !expirou) api('ccSair', {}).catch(() => {}); S.token = ''; S.user = null; S.colabs = null; ls.del('rhc_token'); ls.del('rhc_user'); telaLogin(expirou ? 'Sua sessão expirou. Entre novamente.' : ''); }
 
 /* início */
 async function pgInicio() {
@@ -480,6 +493,7 @@ async function pgInicio() {
       </div>
     </div>
     ${inc.length ? card('alert', 'Cadastros para completar', inc.slice(0, 8).map(c => li(c, `<div class="prog"><i style="width:${completo(c)}%"></i></div>`, 'falta: ' + h(faltando(c).slice(0, 4).join(', ')) + (faltando(c).length > 4 ? '…' : ''))).join(''), `<a class="btn ghost sm" href="#/documentos/pendencias">ver todos</a>`, 'mt') : ''}`;
+  R6.home(v);
   const q = k => $(`[data-q="${k}"]`); q('ch').onclick = () => formChamado(null);
   if (q('au')) { q('au').onclick = () => formAus(null, {}); q('fe').onclick = () => formFerias(null, {}); q('nc').onclick = () => novoColab(); }
   if ($('#imp')) $('#imp').onclick = e => importar(e.currentTarget);
@@ -2228,7 +2242,402 @@ async function pgMinhaEscala() {
   v.innerHTML = `<div class="card"><div class="card-h">${ic('clock')}<div><h3>${h(ct(c).turno || 'Minha escala')}</h3><div class="sub">${h(horarioTxt(c))}${ct(c).folga ? ' · folga fixa: ' + h(ct(c).folga) : ''}</div></div></div><div class="cal7">${DS.map(d => `<div class="h">${d}</div>`).join('')}${Array.from({ length: dow(D[0]) }, () => '<div></div>').join('')}${D.map(d => { const x = marcaDia(c, d), ov = o[d.slice(8)], fr = feriado(d), dom = dow(d) === 0 && (S.cfg || {}).domingoFechado !== false, fg = ov === 'F' || (ov !== 'T' && folgaDia(c, d)); const t = x ? x.t : fr ? fr : dom ? 'Fechado' : fg ? 'Folga' : (dow(d) === 6 && ct(c).entradaSab ? ct(c).entradaSab + '–' + ct(c).saidaSab : (ct(c).entrada ? ct(c).entrada + '–' + ct(c).saida : 'Trabalho')); return `<div class="d ${x || fr || dom || fg ? 'off' : ''} ${d === hj ? 'hj' : ''}" ${x ? `style="border-color:${x.c}"` : ''}><b>${+d.slice(8)}</b><span>${h(t)}</span></div>`; }).join('')}</div></div>`;
 }
 
-const PAGINAS = { inicio: pgInicio, solicitacoes: pgChamados, 'solicitacoes/avisos': pgAvisos, pessoas: pgLista, 'pessoas/organograma': pgOrganograma, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, 'ausencias/lancadas': pgFeriasLancadas, 'ausencias/solicitacoes': pgSolicAus, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
+const R6=(()=>{
+
+const me=()=>String(S.user.login).toLowerCase(), now=()=>new Date().toISOString(),
+ btn=(k,t,p='')=>`<button type="button" class="btn sm ${p}" data-r="${h(k)}">${h(t)}</button>`,
+ field=(t,k,v='',type='text')=>`<label class="field">${h(t)}<input class="input" name="${k}" type="${type}" value="${h(v)}"></label>`,
+ area=(t,k,v)=>`<label class="field">${t}<textarea class="input" name="${k}">${h(v)}</textarea></label>`,
+ sel=(t,k,L,v)=>`<label class="field">${t}<select class="input" name="${k}">${L.map(z=>{const [a,b]=Array.isArray(z)?z:[z,z];return `<option value="${h(a)}" ${a===v?'selected':''}>${h(b)}</option>`}).join('')}</select></label>`,
+ val=(m,k)=>$(`[name="${k}"]`,m).value.trim(),
+ act=(m,k,fn)=>{const b=$(`[data-r="${k}"]`,m);if(b)b.onclick=()=>rodar(b,fn)},
+ each=(m,k,fn)=>$$(`[data-${k}]`,m).forEach(b=>b.onclick=()=>fn(b.dataset[k],b)),
+ card=(t,x)=>`<section class="card r6"><h3>${h(t)}</h3>${x}</section>`,
+ table=(cols,rows)=>`<div class="tblw"><table class="tbl"><thead><tr>${cols.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${rows.length?'':'<p>Nenhum registro.</p>'}</div>`,
+ kpis=o=>`<div class="kpis r6metrics">${Object.entries(o).map(([k,v])=>`<div class="kpi">${h(k)}<strong>${h(v)}</strong></div>`).join('')}</div>`,
+ unique=L=>[...new Set(L.filter(Boolean))].sort(), fail=t=>{throw Error(t)},
+ statuses=['A fazer','Em andamento','Aguardando','Concluída'], priorities=['Baixa','Normal','Alta','Urgente'],
+ done=x=>x.status===statuses[3],mine=x=>x.resp===me()||x.dono===me(),
+ tasks=()=>pode('tarefas')?itens('tarefa').filter(x=>mine(x)||pode('tarefas',2)):[],
+ due=x=>x.prazo?x.prazo+'T'+(x.hora||'23:59')+':59':'9999',
+ late=x=>!done(x)&&!!x.prazo&&new Date(due(x)).getTime()<Date.now(),
+ sorted=L=>L.slice().sort((a,b)=>due(a).localeCompare(due(b))),
+ dateTag=x=>`<span class="badge ${late(x)?'b-bad':'b-info'}">${x.prazo?h(br(x.prazo)+' '+(x.hora||'')):'Sem prazo'}</span>`,
+ current=id=>tasks().find(x=>x.id===id)||fail('Tarefa indisponível.');
+function save(x,patch={}) {
+ const y={...x,...patch};
+ salvarItem({...y,concluidaEm:done(y)?y.concluidaEm||now():'',autorLogin:me()});
+}
+function tile(x){
+ const l=x.checklist||[];
+ return `<button class="r6tile p${priorities.indexOf(x.prio)}" draggable="true" data-task="${h(x.id)}"><b>${h(x.titulo)}</b><span>${h(x.prio)} · ${h(x.status)}</span>${dateTag(x)}<span>${avt(x.respNome||x.resp,'u:'+x.resp)} ${h(x.respNome||x.resp)}</span><small>Itens ${l.filter(i=>i.ok).length}/${l.length} · Anexos ${(x.anexos||[]).length} · Recados ${(x.msgs||[]).length}</small></button>`;
+}
+function home(v){
+ if(!pode('tarefas'))return;
+ const section=document.createElement('div');
+ v.append(section);
+ function draw(){
+ section.innerHTML=card('Minhas tarefas',`<div class="toolbar">${btn('create','Nova tarefa','primary')}<a href="#/tarefas">Ver todas</a></div>`+(sorted(tasks().filter(x=>mine(x)&&!done(x))).slice(0,5).map(tile).join('')||'Nenhuma tarefa aberta.'));
+ bind(section,draw);
+ }
+ draw();
+}
+function bind(v,draw){
+ act(v,'create',()=>form({},draw));
+ each(v,'task',id=>detail(id,draw));
+}
+async function page(mode,id){
+ const v=$('#view');v.innerHTML=sk(3);
+ try{await tudo();if(!v.isConnected||!pode('tarefas')||mode===2&&!pode('tarefas',2))return;
+ const team=mode===2, board=mode===1;
+ v.innerHTML=`<div class="r6"><div class="toolbar">${btn('create','Nova tarefa','primary')}${field('Buscar','q')}${sel('Prioridade','prio',['',...priorities])}${sel('Status','status',['',...statuses])}${sel('Vínculo','who',['','Atribuídas a mim','Criadas por mim'])}${team?sel('Responsável','resp',['',...Array.from(new Map(tasks().map(x=>[x.resp,x.respNome||x.resp]))) ]):''}</div><div data-body></div></div>`;
+ const box=$('[data-body]',v);
+ function draw(){
+ const f=k=>val(v,k),L=sorted(tasks().filter(x=>(mode||mine(x))&&norm([x.titulo,x.descricao,x.respNome].join(' ')).includes(norm(f('q')))&&['prio','status',...(team?['resp']:[])].every(k=>!f(k)||x[k]===f(k))&&(!f('who')||x[f('who')==='Criadas por mim'?'dono':'resp']===me())));
+ const end=addD(hoje(),7-(new Date().getDay()||7)), group=x=>done(x)?5:late(x)?0:!x.prazo?4:x.prazo===hoje()?1:x.prazo<=end?2:3;
+ const open=L.filter(x=>!done(x));
+ box.innerHTML=kpis({'Abertas':open.length,'Atrasadas':L.filter(late).length,'Para hoje':open.filter(x=>x.prazo===hoje()).length,'Concluídas no mês':L.filter(x=>done(x)&&x.concluidaEm&&new Date(x.concluidaEm).toLocaleDateString('sv-SE').slice(0,7)===hoje().slice(0,7)).length})+
+ (team?table(['Responsável','Abertas','Atrasadas','Concluídas'],unique(L.map(x=>x.resp)).map(r=>{const a=L.filter(x=>x.resp===r);return [h(a[0].respNome||r),a.filter(x=>!done(x)).length,a.filter(late).length,a.filter(done).length]})):'')+
+ (board?`<div class="r6board">${statuses.map((s,i)=>`<section data-drop6="${i}"><h3>${s}</h3>${L.filter(x=>x.status===s).map(tile).join('')}</section>`).join('')}</div>`:
+ ['Atrasadas','Hoje','Esta semana','Depois','Sem prazo','Concluídas'].map((s,i)=>{const a=L.filter(x=>group(x)===i);return a.length?`<details ${i===5?'':'open'}><summary>${s} (${a.length})</summary>${a.map(tile).join('')}</details>`:''}).join('')||'Nenhuma tarefa encontrada.');
+ bind(box,draw);
+ if(board){
+ $$('[data-task]',box).forEach(b=>b.ondragstart=e=>e.dataTransfer.setData('application/x-rhc',b.dataset.task));
+ $$('[data-drop6]',box).forEach(d=>{d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();const key=e.dataTransfer.getData('application/x-rhc');if(key){save(current(key),{status:statuses[d.dataset.drop6]});draw()}}});
+ }
+ }
+ v.oninput=draw;bind(v,draw);draw();
+ if(id&&tasks().some(x=>x.id===id)){history.replaceState(null,'','#/tarefas');detail(id,draw)}
+ }catch(e){erroV(e)}
+}
+
+
+async function form(x,draw){
+ const session=S.token;
+ const usersList=S.usuarios||(await api('ccUsuariosLista',{})).usuarios;
+ if(session!==S.token)return;
+ S.usuarios=usersList;
+ const users=new Map([...S.usuarios,S.user].map(u=>[u.login.toLowerCase(),u.nome]));
+ if(x.resp&&!users.has(x.resp))users.set(x.resp,x.respNome);
+ const m=modal(x.id?'Editar tarefa':'Nova tarefa',`<div class="r6">${field('Título','titulo',x.titulo)}${area('Descrição','descricao',x.descricao)}<div class="grid2">${sel('Responsável','resp',[...users],x.resp||me())}${sel('Status','status',statuses,x.status)}${field('Prazo','prazo',x.prazo,'date')}${field('Hora','hora',x.hora,'time')}</div>${sel('Colaborador relacionado','colab',['',...S.colabs.map(c=>[c.id,c.nome])],x.colab)}<p>Prioridade</p>${priorities.map(p=>`<label class="btn sm"><input type="radio" name="prio" value="${p}" ${p===(x.prio||'Normal')?'checked':''}>${p}</label>`).join('')}<h4>Checklist</h4><div data-list></div>${btn('add','Adicionar item')}</div>`,'Salvar',async()=>{
+ const y=Object.fromEntries(['titulo','descricao','resp','status','prazo','hora','colab'].map(k=>[k,val(m,k)]));
+ if(!y.titulo||y.hora&&!y.prazo)fail('Informe o título e vincule a hora a uma data.');
+ const live=x.id?current(x.id):x;
+ if(x.atualizadoEm!==live.atualizadoEm)fail('Tarefa alterada. Abra novamente.');
+ save(live,{...y,respNome:users.get(y.resp),prio:$(':checked[type=radio]',m).value,k:'tarefa',checklist:$$('[data-row]',m).map(r=>({t:val(r,'t'),ok:$('[type=checkbox]',r).checked})).filter(i=>i.t),msgs:live.msgs||[]});draw()
+ });
+ function add(i={}){
+ const r=document.createElement('div');r.dataset.row='';r.className='toolbar';r.innerHTML=`<input type="checkbox" ${i.ok?'checked':''}>${field('Item','t',i.t)}${btn('del','Remover')}`;act(r,'del',()=>r.remove());$('[data-list]',m).append(r)
+ }
+ (x.checklist||[]).forEach(add);act(m,'add',()=>add())
+}
+function detail(id,draw){
+ const x=current(id), m=modal(x.titulo,`<div class="r6"><span class="badge b-info">${h(x.status)}</span> <span class="badge b-acc">${h(x.prio)}</span> ${dateTag(x)} <span class="badge b-ok">${h(x.respNome)}</span>
+ <p class="r6text">${h(x.descricao)}</p>${h(S.colabs.find(c=>c.id===x.colab)?.nome)}
+ <div class="toolbar">${statuses.map((s,i)=>s===x.status?'':btn('s'+i,i===3?'Concluir':s,i===3?'primary':'')).join('')}${btn('edit','Editar')}${pode('tarefas',2)||x.dono===me()?btn('delete','Excluir','danger'):''}</div>
+ <h4>Checklist</h4>${(x.checklist||[]).map((a,i)=>`<label class="r6line"><input type="checkbox" data-check6="${i}" ${a.ok?'checked':''}> ${h(a.t)}</label>`).join('')}
+ <h4>Anexos</h4><input type="file" multiple><output></output><div data-files></div>
+ <h4>Recados</h4><div data-chat></div>${area('Deixar recado','msg','')}${btn('send','Enviar','primary')}</div>`,'Fechar',async()=>{});
+ const live=()=>current(id);
+ function refresh(){
+ const t=live(),files=$('[data-files]',m);
+ files.innerHTML=(t.anexos||[]).map((a,i)=>`<p>${btn('open'+i,a.nome)} ${btn('rm'+i,'Excluir')}</p>`).join('');
+ (t.anexos||[]).forEach((a,i)=>{
+ act(files,'open'+i,async()=>{
+ const w=window.open('about:blank','_blank');if(w)w.opener=null;
+ try{
+ const j=await api('ccTarArqAbrir',{id:a.id}),type=j.arquivo.tipo||a.tipo||'';
+ const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(j.b64),c=>c.charCodeAt(0))],{type:/^(application\/pdf|image\/(png|jpeg|webp|gif)|text\/plain)$/i.test(type)?type:'application/octet-stream'}));
+ if(w)w.location.replace(url);else{const b=document.createElement('a');b.href=url;b.download=a.nome;b.click()}setTimeout(()=>URL.revokeObjectURL(url),120000)
+ }catch(e){w?.close();throw e}
+ });
+ act(files,'rm'+i,()=>confirm('Excluir este arquivo?')&&change('ccTarArqExcluir',{id:a.id}))
+ });
+ $('[data-chat]',m).innerHTML=[...(t.msgs||[])].sort((a,b)=>a.em.localeCompare(b.em)).map(a=>`<p class="r6text"><b>${h(a.por)}</b> · ${h(new Date(a.em).toLocaleString('pt-BR'))}<br>${h(a.t)}</p>`).join('');
+ draw()
+ }
+ async function change(action,data){
+ const token=S.token;
+ await taskQueue;
+ if(token!==S.token)return;
+ const j=await api(action,data);
+ if(token!==S.token)return;
+ save(live(),{anexos:j.tarefa.anexos||[]});refresh()
+ }
+ const input=$('[type=file]',m);
+ input.onchange=()=>rodar(null,async()=>{
+ const files=[...input.files],out=$('output',m);input.disabled=true;
+ try{for(const [i,f] of files.entries()){
+ out.textContent=`Enviando ${i+1} de ${files.length} · ${f.name}`;
+ const data=await prepararArq(f);if(data.b64.length>Math.ceil(8388608/3)*4)fail('Limite de 8 MB por arquivo.');
+ await change('ccTarArqEnviar',{...data,tarefa:id})
+ }}finally{input.value='';input.disabled=false;out.textContent=''}
+ });
+ each(m,'check6',(i,b)=>{save(live(),{checklist:live().checklist.map((a,j)=>j===+i?{...a,ok:b.checked}:a)});draw()});
+ act(m,'send',()=>{const t=val(m,'msg');if(t){save(live(),{msgs:[...(live().msgs||[]),{t,em:now(),por:S.user.nome,login:me()}]});$('[name=msg]',m).value='';refresh()}});
+ statuses.forEach((status,i)=>act(m,'s'+i,()=>{save(live(),{status});m.remove();draw()}));
+ act(m,'edit',async()=>{await form(live(),draw);m.remove()});
+ act(m,'delete',async()=>{if(confirm('Excluir esta tarefa?')){await taskQueue;await excluirItem(id);m.remove();draw()}});
+ refresh()
+}
+
+
+const tipos=['Ajuda de custo','Gratificação de função','Comissão (média)','Quebra de caixa','Insalubridade','Periculosidade','Adicional noturno (média)','Prêmio','Vale-alimentação','Plano de saúde (parte da empresa)','Outros'],
+ money=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),
+ round=n=>Math.round((n+Number.EPSILON)*100)/100,
+ sum=(a,f)=>round(a.reduce((n,x)=>n+f(x),0)),
+ access=()=>pode('salarios')&&SENS(), edit=()=>access()&&pode('salarios',2),
+ setor=c=>ct(c).setor||'Sem setor',cargo=c=>ct(c).cargo||'',base=c=>numBR(ct(c).salario),
+ nivel=c=>c.remun?.nivel||'',same=(a,b)=>norm(a)===norm(b),
+ extra=(c,on)=>sum((c.remun?.itens||[]).filter(i=>i.recorrencia==='Mensal'&&i.naFolha===on),i=>numBR(i.valor)),
+ total=c=>round(base(c)+extra(c,true)+extra(c,false)),
+ mean=a=>a.length?sum(a,base)/a.length:0;
+function numBR(v){
+ if(typeof v==='number'&&Number.isFinite(v)&&v>=0)return round(v);
+ const s=String(v??'').replace(/R\$|\s/g,'');
+ if(!s)return 0;
+ if(/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(s))return Number(s.replace(/\./g,'').replace(',','.'));
+ if(/^\d+\.\d{1,2}$/.test(s))return Number(s);
+ fail('Valor inválido. Utilize o formato 1.800,00.')
+}
+function changeBase(c,n,motivo,r=c.remun||{}){
+ if(!edit())fail('Acesso restrito.');
+ const de=base(c),hist=[...(r.hist||[])];
+ if(de!==n){
+ if(!motivo)fail('Selecione o motivo da alteração.');
+ hist.push({data:hoje(),de,para:n,motivo,por:S.user.nome})
+ }
+ salvarColabBg({...c,contrato:{...ct(c),salario:money(n)},remun:{...r,hist}})
+}
+function payForm(c,D,draw){
+ const r=c.remun||{},old=base(c);
+ const m=modal('Remuneração · '+c.nome,`<div class="r6"><div class="grid2">${field('Salário-base','base',money(old))}${sel('Nível','nivel',['',...D.niveis],nivel(c))}</div>${sel('Motivo da alteração salarial','motivo',['','Reajuste','Promoção','Mérito','Enquadramento','Correção'])}<div data-list></div>${btn('add','Adicionar verba')}</div>`,'Salvar',async()=>{
+ const itens=$$('[data-item6]',m).map(row=>({id:row.dataset.item6,tipo:val(row,'tipo'),desc:val(row,'desc'),valor:numBR(val(row,'valor')),naFolha:val(row,'folha')==='Sim',recorrencia:val(row,'freq')}));
+ if(!S.colabs.some(b=>b.id===c.id&&base(b)===old&&JSON.stringify(b.remun)===JSON.stringify(c.remun))||base(c)!==old||!val(m,'base'))fail('Confira o salário-base e reabra o cadastro.');
+ const fresh=S.colabs.find(b=>b.id===c.id);changeBase(fresh,numBR(val(m,'base')),val(m,'motivo'),{...r,nivel:val(m,'nivel'),itens});Object.assign(c,fresh);draw()
+ });
+ function add(i={}){
+ const row=document.createElement('div');row.className='card r6 grid2';row.dataset.item6=i.id||novoId();
+ row.innerHTML=sel('Tipo','tipo',tipos,i.tipo)+field('Descrição','desc',i.desc)+field('Valor','valor',money(numBR(i.valor)))+sel('Pago na folha','folha',['Sim','Não'],i.naFolha===false?'Não':'Sim')+sel('Recorrência','freq',['Mensal','Eventual'],i.recorrencia)+btn('del','Remover');
+ $('[data-list]',m).append(row);act(row,'del',()=>row.remove())
+ }
+ (r.itens||[]).forEach(add);act(m,'add',()=>add())
+}
+let docsQueue=Promise.resolve();
+async function salary(mode){
+ const v=$('#view');v.innerHTML=sk(3);
+ try{
+ await tudo();if(!access()||!v.isConnected)return;
+ const key='folha_cargos';
+ await docsQueue;delete DOCS[key];
+ let D={niveis:['I','II','III'],cargos:[],encargosPct:0,...await docGet(key)};
+ if(!v.isConnected||!access())return;
+ const A=ativos(S.colabs), sectors=unique(A.map(setor)),jobs=unique(A.map(cargo)),
+ match=c=>D.cargos.find(j=>same(j.nome,cargo(c))&&same(j.setor,setor(c)))||D.cargos.find(j=>same(j.nome,cargo(c))&&!j.setor),
+ position=c=>{const j=match(c),f=j?.faixas?.[nivel(c)];return !j?'Sem cargo cadastrado':!f?'Sem faixa':base(c)<numBR(f.min)?'Abaixo':base(c)>numBR(f.max)?'Acima':'Dentro'},
+ band=f=>f?money(numBR(f.min))+' – '+money(numBR(f.max)):'Sem faixa',
+ write=patch=>{
+ if(!edit())fail('Acesso restrito.');
+ const docsQueuePrevious=docsQueue,before=D,next={...D,...patch},token=S.token;D=next;draw();
+ docsQueue=bg(async()=>{await docsQueuePrevious;if(token!==S.token)return;
+ try{await docPut(key,next)}catch(e){if(D===next){D=before;DOCS[key]=before;if(v.isConnected)draw()}throw e}
+ },'tabela salarial')
+ };
+ function draw(){
+ if(!access())return;
+ v.innerHTML='<div class="r6" data-sal></div>';
+ const el=$('[data-sal]',v);
+ if(mode===0){
+ const values=A.map(base),cost=sum(A,total),charges=sum(A,c=>base(c)+extra(c,true))*numBR(D.encargosPct)/100;
+ const bars=avg=>{
+ const data=sectors.map(s=>{const a=A.filter(c=>setor(c)===s);return [s,avg?mean(a):sum(a,base)]});
+ const max=Math.max(1,...data.map(x=>x[1]));
+ return card(avg?'Média salarial por setor':'Folha-base por setor',data.map(([s,n])=>`<p>${h(s)} · R$ ${money(n)}<i class="r6bar" style="width:${100*n/max}%"></i></p>`).join(''))
+ };
+ el.innerHTML=kpis({'Folha-base':money(sum(A,base)),'Adicionais na folha':money(sum(A,c=>extra(c,true))),'Fora da folha':money(sum(A,c=>extra(c,false))),'Custo mensal total':money(cost+charges),'Média salarial':money(mean(A)),'Maior salário':money(Math.max(0,...values)),'Menor salário':money(values.length?Math.min(...values):0)})+
+ `<p>Valores mensais em reais, apenas vínculos ativos. Encargos estimados de ${h(D.encargosPct)}% sobre a remuneração em folha.</p><div class="grid2">${bars(false)+bars(true)}</div>`+
+ card('Distribuição por faixa',kpis(Object.fromEntries(['Abaixo','Dentro','Acima','Sem faixa','Sem cargo cadastrado'].map(p=>[p,A.filter(c=>position(c)===p).length]))))+
+ card('Pendências de enquadramento',table(['Colaborador','Cargo','Situação'],A.filter(c=>['Abaixo','Sem cargo cadastrado','Sem faixa'].includes(position(c))).map(c=>[h(c.nome),h(cargo(c)),position(c)])));
+ }else if(mode===1){
+ el.innerHTML=`<div class="toolbar">${field('Buscar','q')}${sel('Setor','setor',['',...sectors])}${btn('csv','Exportar para Excel (CSV)')}</div><div data-table></div><p>Os totais mensais excluem verbas eventuais.</p><small>Pagamentos habituais feitos fora da folha podem ser considerados salário pela Justiça do Trabalho, com reflexos em FGTS, INSS, férias e 13º salário. Recomenda-se regularizar esses pagamentos ou formalizá-los como verba indenizatória quando cabível.</small>`;
+ const cols=['Colaborador','Cargo','Nível','Setor','Base','Na folha','Fora da folha','Total mensal','Faixa'],row=c=>[c.nome,cargo(c),nivel(c),setor(c),...[base(c),extra(c,true),extra(c,false),total(c)].map(money),position(c)];
+ let L;
+ function list(){
+ L=A.filter(c=>(!val(el,'setor')||setor(c)===val(el,'setor'))&&norm(c.nome+' '+cargo(c)).includes(norm(val(el,'q'))));
+ $('[data-table]',el).innerHTML=table([...cols,''],L.map((c,i)=>[...row(c).slice(0,8).map(h),`<span class="badge ${{Abaixo:'b-bad',Dentro:'b-ok',Acima:'b-warn'}[position(c)]||'b-info'}">${position(c)}</span>`,edit()?btn('edit'+i,'Editar'):'']));
+ L.forEach((c,i)=>act(el,'edit'+i,()=>payForm(c,D,list)))
+ }
+ el.oninput=list;list();act(el,'csv',()=>csv('Remuneracao',cols.map((t,i)=>[t,c=>String(row(c)[i]).replace(/^\s*[=+@-]/,"'$&")]),L))
+ }else if(mode===4)simulate(el,A,sectors,jobs,draw);
+ else structures(el)
+ }
+ function structures(el){
+ const matrix=mode===3;
+ const rows=D.cargos.map((j,i)=>{
+ const a=A.filter(c=>match(c)===j);
+ const cells=D.niveis.map(n=>{const l=a.filter(c=>nivel(c)===n);return `${band(j.faixas?.[n])}<br><small>${l.length} ocupante(s) · Média ${l.length?money(mean(l)):'—'}</small>`});
+ return matrix?[h(j.nome)+' · '+h(j.setor),...cells]:card(j.nome,`CBO ${h(j.cbo)} · ${h(j.setor)} · ${a.length} ocupante(s)${cells.map((s,k)=>`<p><b>${h(D.niveis[k])}</b> · ${s}</p>`).join('')}${edit()?btn('job'+i,'Editar'):''}`)
+ });
+ el.innerHTML=matrix?btn('print','Imprimir')+table(['Cargo / setor',...D.niveis],rows):`<div class="toolbar">${edit()?btn('new','Novo cargo','primary')+btn('import','Cadastrar cargos a partir do quadro')+btn('levels','Configurar níveis'):''}</div><div class="grid2">${rows.join('')}</div>`;
+ act(el,'print',()=>window.print());
+ act(el,'import',()=>{
+ const add=[];
+ for(const c of A){
+ if(!cargo(c)||match(c)||add.some(j=>same(j.nome,cargo(c))&&same(j.setor,setor(c))))continue;
+ const l=A.filter(b=>same(cargo(b),cargo(c))&&same(setor(b),setor(c))&&base(b)>0);
+ const faixas={};
+ for(const n of D.niveis){
+ const values=l.filter(b=>(nivel(b)||D.niveis[0])===n).map(base);
+ if(values.length)faixas[n]={min:Math.min(...values),max:Math.max(...values)}
+ }
+ add.push({id:novoId(),nome:cargo(c),setor:setor(c),cbo:ct(c).cbo||'',descricao:'',requisitos:'',faixas})
+ }
+ if(!add.length)return toast('Não há cargos novos.');
+ if(confirm(`Cadastrar ${add.length} cargo(s)? Salários sem nível serão usados na sugestão do primeiro nível. Revise as faixas antes de utilizá-las.`))write({cargos:D.cargos.concat(add)})
+ });
+ act(el,'levels',()=>modal('Configurar níveis',field('Nomes separados por vírgula','levels',D.niveis.join(', '))+field('Encargos estimados (%)','pct',D.encargosPct),'Salvar',async m=>{
+ const niveis=val(m,'levels').split(',').map(s=>s.trim());
+ if(niveis.some(n=>!n||['__proto__','constructor','prototype'].includes(n))||new Set(niveis.map(norm)).size!==niveis.length)fail('Níveis inválidos ou repetidos.');
+ const rename=n=>niveis[D.niveis.indexOf(n)];
+ const affected=S.colabs.filter(c=>nivel(c)&&D.niveis.includes(nivel(c))&&rename(nivel(c))!==nivel(c));
+ if(affected.some(c=>!rename(nivel(c)))||D.cargos.some(j=>D.niveis.some(n=>!rename(n)&&j.faixas?.[n])))fail('Há ocupantes ou faixas em níveis removidos.');
+ if(affected.length&&!confirm(`Renomear por posição e atualizar ${affected.length} cadastro(s)?`))fail('Operação cancelada.');
+ const cargos=D.cargos.map(j=>({...j,faixas:Object.fromEntries(D.niveis.filter(n=>rename(n)&&j.faixas?.[n]).map(n=>[rename(n),j.faixas[n]]))}));
+ const encargosPct=numBR(val(m,'pct'));
+ affected.forEach(c=>salvarColabBg({...c,remun:{...c.remun,nivel:rename(nivel(c))}}));write({niveis,cargos,encargosPct})
+ }));
+ function job(j={}){
+ const labels={nome:'Cargo',cbo:'CBO',setor:'Setor',descricao:'Descrição',requisitos:'Requisitos'};
+ modal('Cargo e faixas',Object.entries(labels).map(([k,t])=>(['descricao','requisitos'].includes(k)?area:field)(t,k,j[k])).join('')+D.niveis.map((n,i)=>`<div class="grid2">${['min','max'].map(k=>field(n+(k==='min'?' · Mínimo':' · Máximo'),k+i,j.faixas?.[n]?.[k]??'')).join('')}</div>`).join(''),'Salvar',async m=>{
+ const obj={...j,id:j.id||novoId(),faixas:{}};
+ Object.keys(labels).forEach(k=>obj[k]=val(m,k));
+ if(!obj.nome||D.cargos.some(b=>b.id!==j.id&&same(b.nome,obj.nome)&&same(b.setor,obj.setor)))fail('Informe um cargo único por setor.');
+ D.niveis.forEach((n,i)=>{
+ const a=val(m,'min'+i),b=val(m,'max'+i);
+ if(!a&&!b)return;
+ if(!a||!b||numBR(a)>numBR(b))fail('Confira a faixa de '+n);
+ obj.faixas[n]={min:numBR(a),max:numBR(b)}
+ });
+ write({cargos:j.id?D.cargos.map(b=>b.id===j.id?obj:b):D.cargos.concat(obj)})
+ })
+ }
+ act(el,'new',()=>job());D.cargos.forEach((j,i)=>act(el,'job'+i,()=>job(j)))
+ }
+ draw()
+ }catch(e){if(v.isConnected)erroV(e)}
+}
+
+
+function simulate(el,A,sectors,jobs,draw){
+ el.innerHTML=card('Simular reajuste',`<div class="toolbar">${field('Percentual','pct','5')}${sel('Abrangência','scope',['Todos','Setor','Cargo'])}<div data-target></div>${btn('calc','Simular','primary')}</div><div data-result></div>`)+card('Histórico de alterações',`<div class="toolbar">${field('De','from','','date')}${field('Até','until','','date')}</div><div data-history></div>`);
+ const box=$('[data-result]',el),scope=()=>val(el,'scope'),filter=()=>scope()==='Todos'?'':val(el,'filter');
+ function historyList(){
+ const a=val(el,'from'),b=val(el,'until');
+ const L=S.colabs.flatMap(c=>(c.remun?.hist||[]).map(x=>({...x,nome:c.nome}))).filter(x=>(!a||x.data>=a)&&(!b||x.data<=b)).sort((x,y)=>y.data.localeCompare(x.data));
+ $('[data-history]',el).innerHTML=table(['Data','Nome','De','Para','Motivo','Por'],L.map(x=>[h(br(x.data)),h(x.nome),money(numBR(x.de)),money(numBR(x.para)),h(x.motivo),h(x.por)]))
+ }
+ el.oninput=e=>{
+ const k=e.target.name;
+ if(['from','until'].includes(k))return historyList();
+ box.innerHTML='';
+ if(k==='scope')$('[data-target]',el).innerHTML=scope()==='Todos'?'':sel(scope(),'filter',scope()==='Setor'?sectors:jobs)
+ };
+ historyList();
+ act(el,'calc',()=>{
+ const p=numBR(val(el,'pct')),target=filter();
+ if(!p||scope()!=='Todos'&&!target)fail('Informe percentual e abrangência válidos.');
+ const L=A.filter(c=>base(c)>0&&(scope()==='Todos'||(scope()==='Setor'?setor:cargo)(c)===target)).map(c=>({c,de:base(c),para:Math.round(Math.round(base(c)*100)*(10000+Math.round(p*100))/10000)/100}));
+ const old=sum(A,base),diff=sum(L,x=>x.para-x.de);
+ box.innerHTML=kpis({'Folha atual':money(old),'Nova folha':money(old+diff),'Impacto mensal':money(diff),'Impacto anual (× 13,33)':money(diff*13.33)})+`<p>${L.length} salário(s) com base positiva · ${h(target||'Todos')} · ${money(p)}%</p>`+(edit()&&diff?btn('apply','Aplicar reajuste','primary'):'')+table(['Colaborador','Atual','Proposto'],L.map(x=>[h(x.c.nome),money(x.de),money(x.para)]));
+ act(box,'apply',()=>{
+ if(!edit()||PEND||L.some(x=>!S.colabs.some(b=>b.id===x.c.id&&base(b)===x.de&&b.situacao!=='Desligado'&&cargo(b)===cargo(x.c)&&setor(b)===setor(x.c))))fail('Aguarde os salvamentos e refaça a simulação.');
+ if(!confirm(`Aplicar ${money(p)}% a ${L.length} salário(s) em ${target||'Todos'}? Impacto mensal de R$ ${money(diff)}.`))return;
+ L.forEach(x=>changeBase(S.colabs.find(b=>b.id===x.c.id),x.para,'Reajuste'));draw()
+ })
+ })
+}
+function notes(N){
+ for(const x of tasks().filter(mine)){
+ const link='#/tarefas//'+encodeURIComponent(x.id), n={i:'check',h:link,em:x.atualizadoEm||x.criadoEm,s:x.titulo};
+ const own=x.autorLogin?x.autorLogin===me():x.atualizadoPor?norm(x.atualizadoPor)===norm(S.user.nome):x.dono===me();
+ if(!own)N.push({...n,id:'task'+x.id+n.em,t:done(x)&&x.dono===me()?'Tarefa concluída':'Tarefa · '+x.status+' · '+(x.atualizadoPor||x.donoNome||'Equipe')});
+ if(late(x)&&x.resp===me())N.push({...n,id:'late'+x.id+hoje(),em:hoje(),t:'Tarefa atrasada',silent:own&&String(n.em).startsWith(hoje())})
+ }
+}
+let audio,timer,ready='',owner='',memory=new Set();
+const soundKey=()=> 'rhc_som_'+me();
+document.addEventListener('click',()=>{
+ try{const Context=window.AudioContext||window.webkitAudioContext;if(Context){audio=audio||new Context();if(audio.state==='suspended')audio.resume().catch(()=>{})}}catch{}
+},true);
+function ring(){
+ if(!audio||ls.get(soundKey())==='0')return;
+ [660,880].forEach((f,i)=>{
+ const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.14;
+ o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.19);
+ o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.2)
+ })
+}
+function controls(p){
+ const d=document.createElement('div');d.className='r6controls';
+ function draw(){
+ d.innerHTML=btn('sound','Som '+(ls.get(soundKey())==='0'?'desligado':'ligado'))+('Notification'in window&&Notification.permission!=='granted'?btn('notify','Ativar alertas no computador'):'')+'<small>Funciona com o sistema aberto, mesmo minimizado.</small>';
+ act(d,'sound',()=>{ls.set(soundKey(),ls.get(soundKey())==='0'?'1':'0');draw()});
+ act(d,'notify',async()=>{if(await Notification.requestPermission()!=='granted')toast('Verifique as permissões do navegador.',true);draw()})
+ }
+ p.insertBefore(d,$('.nl',p));draw()
+}
+function alerts(N){
+ if(!S.token||ready!==S.token)return;
+ const login=me(),key='rhc_alertadas_'+login,raw=ls.get(key);
+ let seen=new Set();try{seen=new Set(JSON.parse(raw||'[]'))}catch{}
+ const first=raw===null&&!memory.size;
+ let stack=$('.r6alerts');
+ if(!stack){stack=document.createElement('div');stack.className='r6alerts';stack.setAttribute('aria-live','polite');document.body.append(stack)}
+ for(const x of N){
+ if(seen.has(x.id)||memory.has(x.id))continue;
+ seen.add(x.id);
+ if(first||!x.nova||x.silent)continue;
+ const b=document.createElement('button');b.innerHTML=ic(x.i)+`<b>${h(x.t)}</b><small>${h(x.s)}</small>`;
+ function go(){
+ if(!S.user||me()!==login)return;
+ const k='rhc_lidas_'+login;
+ ls.set(k,JSON.stringify({...JSON.parse(ls.get(k)||'{}'),[x.id]:1}));notifUI();window.focus();b.remove();
+ if(location.hash===x.h)route();else location.hash=x.h
+ }
+ b.onclick=go;stack.append(b);setTimeout(()=>b.remove(),8000);
+ try{ring();if('Notification'in window&&Notification.permission==='granted'){
+ const n=new Notification('RH Construções',{body:[x.t,x.s].filter(Boolean).join('\n'),icon:'logo-r.png',tag:x.id,silent:true});n.onclick=()=>{n.close();go()}
+ }}catch{}
+ }
+ memory=seen;ls.set(key,JSON.stringify([...seen]))
+}
+function synced(){
+ ready=S.token;
+ if(S.user?.dono&&!S.cfg.dono?.login&&owner!==S.token){
+ owner=S.token;const cfg=S.cfg;
+ bg(async()=>{try{await docPut('config',{...cfg,dono:{login:me(),nome:S.user.nome}})}catch(e){owner='';S.cfg=cfg;DOCS.config=cfg;throw e}},'responsável')
+ }
+ schedule()
+}
+function schedule(){clearTimeout(timer);if(S.token&&S.user)timer=setTimeout(tick,document.hidden?120000:60000)}
+async function tick(){
+ const token=S.token;
+ if(!token||!S.user||!$('#view'))return;
+ try{const changed=await sincronizar();if(S.token===token){notifUI();if(changed&&$('[data-result] .kpis')){toast('Os dados mudaram. Refaça a simulação.',true);$('[data-result]').innerHTML=''}
+ if(changed||!$('.r6'))reRender()}}
+ catch{}finally{schedule()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)schedule();else tick()});
+function reset(){clearTimeout(timer);ready=owner='';memory.clear();$('.r6alerts')?.remove();S.usuarios=null;delete DOCS.folha_cargos}
+return {page,home,salary,notes,controls,alerts,synced,reset,schedule}
+
+})();
+
+const PAGINAS = {
+ tarefas:id=>R6.page(0,id),'tarefas/quadro':()=>R6.page(1),'tarefas/equipe':()=>R6.page(2),
+ salarios:()=>R6.salary(0),'salarios/remuneracao':()=>R6.salary(1),'salarios/cargos':()=>R6.salary(2),
+ 'salarios/tabela':()=>R6.salary(3),'salarios/reajustes':()=>R6.salary(4),
+  inicio: pgInicio, solicitacoes: pgChamados, 'solicitacoes/avisos': pgAvisos, pessoas: pgLista, 'pessoas/organograma': pgOrganograma, 'pessoas/relatorios': pgPessoasRel, documentos: pgDocs, 'documentos/pendencias': pgDocsPend, ausencias: pgCalendario, 'ausencias/ferias': pgSaldosFerias, 'ausencias/lancamentos': pgLancamentos, 'ausencias/lancadas': pgFeriasLancadas, 'ausencias/solicitacoes': pgSolicAus, ponto: pgEscala, 'ponto/ocorrencias': pgOcorrPonto, 'ponto/horarios': pgHorarios, disciplinar: pgMedidas, 'disciplinar/historico': pgHistDisc, folha: pgFolha, 'folha/fechamentos': pgFechamentos, config: pgAcessos, 'config/empresa': pgEmpresa, 'config/feriados': pgFeriados };
 Object.assign(PAGINAS, { inicio: () => COL() ? pgInicioColab() : pgInicio(), 'pessoas/administracao': pgAdmAcessos, 'config/permissoes': pgPermissoes, denuncias: pgDenuncias, 'denuncias/nova': pgDenunciaNova, 'denuncias/acompanhar': pgDenunciaAcompanhar, recrutamento: pgVagas, 'recrutamento/candidatos': pgCandidatos, 'recrutamento/agenda': pgAgenda, 'recrutamento/portal': pgPortalVagas, meu: pgMeusDados, 'meu/documentos': pgMeusDocs, 'meu/ferias': pgMinhasFerias, 'meu/ocorrencias': pgMinhasOcorr, 'meu/escala': pgMinhaEscala });
 
 /* modal */
